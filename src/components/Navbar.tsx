@@ -8,15 +8,15 @@ import {
   HeartHandshake,
   Menu,
   X,
+  Home,
   BookOpen,
   FolderArchive,
   PhoneCall,
   Globe2,
-  Video,
   Users,
   Languages,
-  FileText,
   HelpCircle,
+  Image as ImageIcon,
 } from 'lucide-react';
 
 interface NavbarProps {
@@ -42,12 +42,12 @@ export const Navbar: React.FC<NavbarProps> = ({
   const t = uiTranslations[currentLanguage];
 
   const navLinks = [
+    { id: 'hero', label: t.home, icon: Home },
     { id: 'about', label: t.aboutUs, icon: Globe2 },
     { id: 'devotionals', label: t.devotionals, icon: BookOpen },
     { id: 'repository', label: t.gospelRepository, icon: FolderArchive },
-    { id: 'reports', label: t.reports, icon: FileText },
+    { id: 'gallery', label: t.gallery, icon: ImageIcon },
     { id: 'leadership', label: t.leadership, icon: Users },
-    { id: 'events', label: t.events, icon: Video },
     { id: 'contact', label: t.contactUs, icon: PhoneCall },
   ];
 
@@ -60,10 +60,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   const handleNavClick = (id: string) => {
     setActiveSection(id);
     setMobileMenuOpen(false);
-    const element = document.getElementById(id);
-    if (element) {
-      element.scrollIntoView({ behavior: 'smooth' });
-    }
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   return (
@@ -93,7 +90,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                   key={link.id}
                   type="button"
                   onClick={() => handleNavClick(link.id)}
-                  className={`px-2.5 xl:px-3 py-2 rounded-lg text-[13px] font-medium whitespace-nowrap shrink-0 transition-colors ${
+                  className={`px-2 xl:px-2.5 py-2 rounded-lg text-[12px] xl:text-[13px] font-medium whitespace-nowrap shrink-0 transition-colors ${
                     isActive
                       ? 'bg-[#5A5A40] text-white font-semibold'
                       : 'text-[#4A4640] hover:text-[#2D2D2D] hover:bg-[#EFEAE4]'

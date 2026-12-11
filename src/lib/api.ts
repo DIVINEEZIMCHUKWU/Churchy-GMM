@@ -19,13 +19,76 @@ import { initialAppData } from "../data/initialData";
 
 const STORAGE_KEY = "ggmi_app_state_v1";
 
+const ADMIN_PWD_STORAGE_KEY = "ggmi_admin_pwd_v1";
+
+const LEGACY_MOCK_MEMBER_IDS = new Set(["mbr-1", "mbr-2"]);
+const LEGACY_MOCK_CONF_IDS = new Set(["conf-1", "conf-2"]);
+const LEGACY_MOCK_DON_IDS = new Set(["don-1", "don-2"]);
+const LEGACY_MOCK_MSG_IDS = new Set(["msg-1", "msg-2"]);
+const LEGACY_MOCK_ADMIN_IDS = new Set(["adm-2"]);
+const LEGACY_MOCK_MAT_IDS = new Set(["mat-4", "mat-5"]);
+const LEGACY_GALLERY_IDS = new Set(["gal-1", "gal-2", "gal-3"]);
+const LEGACY_LEADER_URLS = new Set([
+  "/uza_photo.jpg",
+  "/mama_sue_akume.jpg",
+  "/john_yandev_weor.jpg",
+  "/assets/aistudio/FB_IMG_1796224001942_0f6eb455.jpg",
+]);
+const DEFAULT_LEADER_IDS = new Set(["ldr-1", "ldr-2", "ldr-3", "ldr-4", "ldr-5", "ldr-6"]);
+
+function sanitizeAppState(state: AppStateData): AppStateData {
+  const rawLeaders = state.leaders || [];
+  const hasLegacyLeaders = rawLeaders.some((l) => LEGACY_LEADER_URLS.has(l.imageUrl));
+  const cleanedLeaders = hasLegacyLeaders
+    ? [
+        ...initialAppData.leaders,
+        ...rawLeaders.filter((l) => !DEFAULT_LEADER_IDS.has(l.id)),
+      ]
+    : rawLeaders;
+
+  const cleanedTestimonials = (state.testimonials || []).map((t) => {
+    const url = String(t.imageUrl || "");
+    if (url.startsWith("/assets/aistudio/") || url.includes("FB_IMG_")) {
+      return { ...t, imageUrl: undefined, type: "text" as const };
+    }
+    return t;
+  });
+
+  const cleanedGallery = (state.galleryPhotos || []).filter((p) => {
+    if (LEGACY_GALLERY_IDS.has(p.id)) return false;
+    if (p.title === "Prof Uza" && String(p.imageUrl || "").startsWith("data:image/jpeg;base64")) {
+      return false;
+    }
+    return true;
+  });
+
+  return {
+    ...state,
+    members: (state.members || []).filter((m) => !LEGACY_MOCK_MEMBER_IDS.has(m.id)),
+    conferenceRegistrations: (state.conferenceRegistrations || []).filter(
+      (c) => !LEGACY_MOCK_CONF_IDS.has(c.id)
+    ),
+    donations: (state.donations || []).filter((d) => !LEGACY_MOCK_DON_IDS.has(d.id)),
+    contactMessages: (state.contactMessages || []).filter(
+      (m) => !LEGACY_MOCK_MSG_IDS.has(m.id)
+    ),
+    admins: (state.admins || []).filter((a) => !LEGACY_MOCK_ADMIN_IDS.has(a.id)),
+    materials: (state.materials || []).filter((m) => !LEGACY_MOCK_MAT_IDS.has(m.id)),
+    outreachReports: [],
+    events: [],
+    leaders: cleanedLeaders,
+    testimonials: cleanedTestimonials,
+    galleryPhotos: cleanedGallery,
+  };
+}
+
 function readLocalStore(): AppStateData {
   try {
     if (typeof window !== "undefined") {
       const raw = window.localStorage.getItem(STORAGE_KEY);
       if (raw) {
         const parsed = JSON.parse(raw);
-        return { ...structuredClone(initialAppData), ...parsed };
+        return sanitizeAppState({ ...structuredClone(initialAppData), ...parsed });
       }
     }
   } catch (err) {
@@ -52,22 +115,22 @@ function updateLocalStore(updater: (current: AppStateData) => AppStateData): App
 
 export async function fetchAppState(): Promise<AppStateData> {
   try {
-    const res = await fetch("/api/state");
+    const res = await fetch("/api/state", { cache: "no-store" });
     if (!res.ok) throw new Error("Failed to load state");
     const json = await res.json();
     const { storageMode, ...remoteState } = json;
 
     if (storageMode === "ephemeral") {
-      // On Vercel serverless, prefer any edits already persisted in this browser
+      // On Vercel serverless without Supabase configured, prefer browser-persisted records
       if (typeof window !== "undefined" && window.localStorage.getItem(STORAGE_KEY)) {
         return readLocalStore();
       }
-      const seeded = { ...structuredClone(initialAppData), ...remoteState };
+      const seeded = sanitizeAppState({ ...structuredClone(initialAppData), ...remoteState });
       writeLocalStore(seeded);
       return seeded;
     }
 
-    const synced = { ...structuredClone(initialAppData), ...remoteState };
+    const synced = sanitizeAppState({ ...structuredClone(initialAppData), ...remoteState });
     writeLocalStore(synced);
     return synced;
   } catch (err) {
@@ -83,27 +146,37 @@ export async function submitContactMessage(msg: {
   subject?: string;
   message: string;
 }): Promise<ContactMessage> {
+  if (!msg.name?.trim() || !msg.email?.trim() || !msg.message?.trim()) {
+    throw new Error("Name, email, and message content are required.");
+  }
+
   let messageRecord: ContactMessage | null = null;
   try {
     const res = await fetch("/api/contact", {
       method: "POST",
+      cache: "no-store",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(msg),
     });
     const data = await res.json();
-    if (!res.ok) throw new Error(data.error || "Failed to submit message");
+    if (!res.ok) {
+      if (res.status >= 400 && res.status < 500) {
+        throw new Error(data.error || "Message validation failed");
+      }
+      throw new Error(data.error || "Failed to submit message");
+    }
     messageRecord = data.message;
-  } catch {
-    if (!msg.name || !msg.email || !msg.message) {
-      throw new Error("Name, email, and message content are required.");
+  } catch (err) {
+    if (err instanceof Error && err.message.includes("required")) {
+      throw err;
     }
     messageRecord = {
       id: "msg-" + Date.now(),
-      name: msg.name,
-      email: msg.email,
-      phone: msg.phone || "",
+      name: msg.name.trim(),
+      email: msg.email.trim(),
+      phone: (msg.phone || "").trim(),
       subject: msg.subject || "General Inquiry",
-      message: msg.message,
+      message: msg.message.trim(),
       status: "Unread",
       createdAt: new Date().toISOString(),
     };
@@ -111,7 +184,10 @@ export async function submitContactMessage(msg: {
 
   updateLocalStore((s) => ({
     ...s,
-    contactMessages: [messageRecord!, ...(s.contactMessages || [])],
+    contactMessages: [
+      messageRecord!,
+      ...(s.contactMessages || []).filter((m) => m.id !== messageRecord!.id),
+    ],
   }));
   return messageRecord!;
 }
@@ -175,6 +251,9 @@ export async function deleteContactMessage(id: string): Promise<boolean> {
 }
 
 export async function saveGalleryPhoto(photo: Partial<GalleryPhoto>): Promise<GalleryPhoto> {
+  if (!photo.title?.trim() || !photo.imageUrl?.trim()) {
+    throw new Error("Title and Image URL are required.");
+  }
   let saved: GalleryPhoto | null = null;
   try {
     const res = await fetch("/api/admin/gallery", {
@@ -182,11 +261,19 @@ export async function saveGalleryPhoto(photo: Partial<GalleryPhoto>): Promise<Ga
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(photo),
     });
+    if (res.status === 413) {
+      throw new Error("Image file is too large for upload. Please use a smaller photo or an ImgBB URL link.");
+    }
     const data = await res.json();
     if (!res.ok) throw new Error(data.error || "Failed to save photo");
     saved = data.photo;
-  } catch {
-    if (!photo.title || !photo.imageUrl) throw new Error("Title and Image URL are required");
+  } catch (err) {
+    if (
+      err instanceof Error &&
+      (err.message.includes("too large") || err.message.includes("required"))
+    ) {
+      throw err;
+    }
     saved = {
       ...(photo as GalleryPhoto),
       id: photo.id || "gal-" + Date.now(),
@@ -221,19 +308,29 @@ export async function deleteGalleryPhoto(id: string): Promise<boolean> {
 }
 
 export async function submitMemberRegistration(memberData: Partial<Member>): Promise<Member> {
+  if (!memberData.firstName?.trim() || !memberData.lastName?.trim() || !memberData.phone?.trim()) {
+    throw new Error("First name, last name, and phone number are required.");
+  }
+
   let member: Member | null = null;
   try {
     const res = await fetch("/api/members", {
       method: "POST",
+      cache: "no-store",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(memberData),
     });
     const data = await res.json();
-    if (!res.ok) throw new Error(data.error || "Member registration failed");
+    if (!res.ok) {
+      if (res.status >= 400 && res.status < 500) {
+        throw new Error(data.error || "Member registration validation failed");
+      }
+      throw new Error(data.error || "Member registration failed");
+    }
     member = data.member;
-  } catch {
-    if (!memberData.firstName || !memberData.lastName || !memberData.phone) {
-      throw new Error("First name, last name, and phone number are required.");
+  } catch (err) {
+    if (err instanceof Error && err.message.includes("required")) {
+      throw err;
     }
     member = {
       ...(memberData as Member),
@@ -245,7 +342,7 @@ export async function submitMemberRegistration(memberData: Partial<Member>): Pro
 
   updateLocalStore((s) => ({
     ...s,
-    members: [member!, ...s.members],
+    members: [member!, ...s.members.filter((m) => m.id !== member!.id)],
   }));
   return member!;
 }
@@ -253,19 +350,29 @@ export async function submitMemberRegistration(memberData: Partial<Member>): Pro
 export async function submitConferenceRegistration(
   confData: Partial<ConferenceRegistration>
 ): Promise<ConferenceRegistration> {
+  if (!confData.fullName?.trim() || !confData.phone?.trim()) {
+    throw new Error("Full name and phone number are required.");
+  }
+
   let registration: ConferenceRegistration | null = null;
   try {
     const res = await fetch("/api/conference-registrations", {
       method: "POST",
+      cache: "no-store",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(confData),
     });
     const data = await res.json();
-    if (!res.ok) throw new Error(data.error || "Conference registration failed");
+    if (!res.ok) {
+      if (res.status >= 400 && res.status < 500) {
+        throw new Error(data.error || "Conference registration validation failed");
+      }
+      throw new Error(data.error || "Conference registration failed");
+    }
     registration = data.registration;
-  } catch {
-    if (!confData.fullName || !confData.phone) {
-      throw new Error("Full name and phone number are required.");
+  } catch (err) {
+    if (err instanceof Error && err.message.includes("required")) {
+      throw err;
     }
     registration = {
       ...(confData as ConferenceRegistration),
@@ -277,76 +384,180 @@ export async function submitConferenceRegistration(
 
   updateLocalStore((s) => ({
     ...s,
-    conferenceRegistrations: [registration!, ...s.conferenceRegistrations],
+    conferenceRegistrations: [
+      registration!,
+      ...s.conferenceRegistrations.filter((c) => c.id !== registration!.id),
+    ],
   }));
   return registration!;
 }
 
 export async function submitDonation(donationData: Partial<DonationRecord>): Promise<DonationRecord> {
+  if (!donationData.donorName?.trim() || !donationData.amount || Number(donationData.amount) <= 0) {
+    throw new Error("Donor Name and a valid Amount are required.");
+  }
+
   let donation: DonationRecord | null = null;
   try {
     const res = await fetch("/api/donations", {
       method: "POST",
+      cache: "no-store",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(donationData),
     });
     const data = await res.json();
-    if (!res.ok) throw new Error(data.error || "Donation failed");
+    if (!res.ok) {
+      if (res.status >= 400 && res.status < 500) {
+        throw new Error(data.error || "Donation validation failed");
+      }
+      throw new Error(data.error || "Donation failed");
+    }
     donation = data.donation;
-  } catch {
+  } catch (err) {
+    if (err instanceof Error && err.message.includes("required")) {
+      throw err;
+    }
     donation = {
       ...(donationData as DonationRecord),
       id: "don-" + Date.now(),
+      donorName: donationData.donorName.trim(),
+      email: (donationData.email || "").trim(),
+      phone: (donationData.phone || "").trim(),
+      amount: Number(donationData.amount),
+      currency: donationData.currency || "NGN",
+      designation: donationData.designation || "General Missions",
+      paymentMethod: donationData.paymentMethod === "USSD" ? "USSD" : "Bank Transfer",
       reference: "GGMI-DON-" + Math.floor(10000 + Math.random() * 90000),
       date: new Date().toISOString().split("T")[0],
+      status: "Successful",
     };
   }
 
   updateLocalStore((s) => ({
     ...s,
-    donations: [donation!, ...s.donations],
+    donations: [donation!, ...s.donations.filter((d) => d.id !== donation!.id)],
   }));
   return donation!;
 }
 
+export async function deleteDonation(id: string): Promise<boolean> {
+  try {
+    await fetch(`/api/donations/${id}`, { method: "DELETE" });
+  } catch {
+    // fallback handled locally
+  }
+  updateLocalStore((s) => ({
+    ...s,
+    donations: s.donations.filter((d) => d.id !== id),
+  }));
+  return true;
+}
+
 export async function loginAdmin(
-  username: string,
   password: string
 ): Promise<{ success: boolean; user: AdminUser }> {
+  const pwd = String(password || "");
+  if (!pwd) {
+    throw new Error("Please enter the admin password.");
+  }
+
+  let canFallbackLocal = false;
   try {
     const res = await fetch("/api/admin/login", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ username, password }),
+      body: JSON.stringify({ password: pwd }),
     });
     const data = await res.json();
-    if (res.ok && data.success) return data;
-  } catch {
-    // Fallback to local admin validation if API is unreachable
+    if (res.ok && data.success) {
+      return { success: true, user: data.user };
+    }
+    if (data?.storageMode === "ephemeral") {
+      canFallbackLocal = true;
+    } else {
+      throw new Error(data?.message || "Invalid admin password. Please try again.");
+    }
+  } catch (err) {
+    if (err instanceof Error && err.message.includes("Invalid admin password")) {
+      throw err;
+    }
+    canFallbackLocal = true;
   }
 
-  const localState = readLocalStore();
-  if ((username === "admin" || username === "admin@ggmi.org") && password === "admin123") {
-    const superAdmin = localState.admins.find((a) => a.role === "Super Admin") || {
-      id: "adm-1",
-      username: "admin",
-      email: "admin@ggmi.org",
-      role: "Super Admin" as const,
-      permissions: ["post", "edit", "upload", "view_database", "delete", "manage_admins"],
-    };
-    return { success: true, user: superAdmin };
+  if (canFallbackLocal) {
+    const storedPwd =
+      (typeof window !== "undefined" && window.localStorage.getItem(ADMIN_PWD_STORAGE_KEY)) ||
+      "AAaa79";
+    if (pwd === storedPwd) {
+      const localState = readLocalStore();
+      const superAdmin = localState.admins.find((a) => a.role === "Super Admin") || {
+        id: "adm-1",
+        username: "GGMI Admin",
+        email: "globalgospelmissionsinitiative@gmail.com",
+        role: "Super Admin" as const,
+        permissions: ["post", "edit", "upload", "view_database", "delete", "manage_admins"],
+      };
+      return { success: true, user: superAdmin };
+    }
   }
 
-  const subAdmin = localState.admins.find(
-    (a) =>
-      a.username.toLowerCase() === username.toLowerCase() ||
-      a.email.toLowerCase() === username.toLowerCase()
-  );
-  if (subAdmin && password === "subadmin123") {
-    return { success: true, user: subAdmin };
+  throw new Error("Invalid admin password. Please try again.");
+}
+
+export async function changeAdminPassword(
+  currentPassword: string,
+  newPassword: string
+): Promise<{ success: boolean; message: string }> {
+  const current = String(currentPassword || "");
+  const next = String(newPassword || "").trim();
+
+  if (next.length < 6) {
+    throw new Error("New admin password must be at least 6 characters long.");
   }
 
-  throw new Error("Invalid credentials. Try username: 'admin' and password: 'admin123'");
+  let canFallbackLocal = false;
+  try {
+    const res = await fetch("/api/admin/change-password", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ currentPassword: current, newPassword: next }),
+    });
+    const data = await res.json();
+    if (res.ok && data.success) {
+      if (typeof window !== "undefined") {
+        window.localStorage.setItem(ADMIN_PWD_STORAGE_KEY, next);
+      }
+      return { success: true, message: data.message || "Admin password updated successfully." };
+    }
+    if (data?.storageMode === "ephemeral") {
+      canFallbackLocal = true;
+    } else {
+      throw new Error(data?.message || "Failed to update admin password.");
+    }
+  } catch (err) {
+    if (
+      err instanceof Error &&
+      (err.message.includes("incorrect") || err.message.includes("at least 6"))
+    ) {
+      throw err;
+    }
+    canFallbackLocal = true;
+  }
+
+  if (canFallbackLocal) {
+    const storedPwd =
+      (typeof window !== "undefined" && window.localStorage.getItem(ADMIN_PWD_STORAGE_KEY)) ||
+      "AAaa79";
+    if (current !== storedPwd) {
+      throw new Error("Current admin password is incorrect.");
+    }
+    if (typeof window !== "undefined") {
+      window.localStorage.setItem(ADMIN_PWD_STORAGE_KEY, next);
+    }
+    return { success: true, message: "Admin password updated successfully." };
+  }
+
+  throw new Error("Failed to update admin password.");
 }
 
 export async function resetToDefaultSeed(): Promise<AppStateData> {
@@ -378,6 +589,7 @@ export async function saveDevotional(dev: Partial<Devotional>): Promise<Devotion
       body: JSON.stringify(dev),
     });
     const data = await res.json();
+    if (!res.ok || !data.devotional) throw new Error(data.error || "Failed to save devotional");
     saved = data.devotional;
   } catch {
     saved = { ...(dev as Devotional), id: dev.id || "dev-" + Date.now() };
@@ -407,6 +619,9 @@ export async function deleteDevotional(id: string): Promise<boolean> {
 }
 
 export async function saveMaterial(mat: Partial<GospelMaterial>): Promise<GospelMaterial> {
+  if (!mat.title?.trim()) {
+    throw new Error("Title is required.");
+  }
   let saved: GospelMaterial;
   try {
     const res = await fetch("/api/materials", {
@@ -414,9 +629,21 @@ export async function saveMaterial(mat: Partial<GospelMaterial>): Promise<Gospel
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(mat),
     });
+    if (res.status === 413) {
+      throw new Error(
+        "File is too large for direct server upload. Please use a Google Drive share link instead."
+      );
+    }
     const data = await res.json();
+    if (!res.ok || !data.material) throw new Error(data.error || "Failed to save material");
     saved = data.material;
-  } catch {
+  } catch (err) {
+    if (
+      err instanceof Error &&
+      (err.message.includes("too large") || err.message.includes("required"))
+    ) {
+      throw err;
+    }
     saved = {
       ...(mat as GospelMaterial),
       id: mat.id || "mat-" + Date.now(),
@@ -457,6 +684,7 @@ export async function saveOutreachReport(rep: Partial<OutreachReport>): Promise<
       body: JSON.stringify(rep),
     });
     const data = await res.json();
+    if (!res.ok || !data.report) throw new Error(data.error || "Failed to save outreach report");
     saved = data.report;
   } catch {
     saved = {
@@ -500,6 +728,7 @@ export async function saveNews(news: Partial<NewsItem>): Promise<NewsItem> {
       body: JSON.stringify(news),
     });
     const data = await res.json();
+    if (!res.ok || !data.news) throw new Error(data.error || "Failed to save news");
     saved = data.news;
   } catch {
     saved = {
@@ -541,6 +770,7 @@ export async function saveEvent(evt: Partial<EventItem>): Promise<EventItem> {
       body: JSON.stringify(evt),
     });
     const data = await res.json();
+    if (!res.ok || !data.event) throw new Error(data.error || "Failed to save event");
     saved = data.event;
   } catch {
     saved = { ...(evt as EventItem), id: evt.id || "evt-" + Date.now() };
@@ -610,6 +840,7 @@ export async function saveAdminUser(admin: Partial<AdminUser>): Promise<AdminUse
       body: JSON.stringify(admin),
     });
     const data = await res.json();
+    if (!res.ok || !data.admin) throw new Error(data.error || "Failed to save admin");
     saved = data.admin;
   } catch {
     saved = { ...(admin as AdminUser), id: admin.id || "adm-" + Date.now() };
@@ -647,6 +878,7 @@ export async function saveFAQ(faq: Partial<FAQItem>): Promise<FAQItem> {
       body: JSON.stringify(faq),
     });
     const data = await res.json();
+    if (!res.ok || !data.faq) throw new Error(data.error || "Failed to save FAQ");
     saved = data.faq;
   } catch {
     saved = { ...(faq as FAQItem), id: faq.id || "faq-" + Date.now() };
@@ -710,6 +942,7 @@ export async function saveLeader(leader: Partial<LeaderProfile>): Promise<Leader
       body: JSON.stringify(leader),
     });
     const data = await res.json();
+    if (!res.ok || !data.leader) throw new Error(data.error || "Failed to save leader");
     saved = data.leader;
   } catch {
     saved = {

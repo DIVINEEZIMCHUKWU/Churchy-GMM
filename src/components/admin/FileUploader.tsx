@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { Upload, X } from 'lucide-react';
+import { Upload, X, AlertTriangle } from 'lucide-react';
+import { resolveImageUrl, parseMediaSource } from '../../lib/media';
 
 export interface FileUploaderProps {
   label: string;
@@ -10,23 +11,133 @@ export interface FileUploaderProps {
   type?: 'image' | 'audio' | 'video' | 'pdf';
 }
 
+function compressImageFile(file: File): Promise<{ dataUrl: string; sizeText: string }> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('Failed to read image file'));
+    reader.onload = () => {
+      const originalDataUrl = typeof reader.result === 'string' ? reader.result : '';
+      if (!originalDataUrl || file.type === 'image/gif' || file.type === 'image/svg+xml') {
+        resolve({
+          dataUrl: originalDataUrl,
+          sizeText: (file.size / (1024 * 1024)).toFixed(2) + ' MB',
+        });
+        return;
+      }
+
+      const img = new Image();
+      img.onerror = () => {
+        resolve({
+          dataUrl: originalDataUrl,
+          sizeText: (file.size / (1024 * 1024)).toFixed(2) + ' MB',
+        });
+      };
+      img.onload = () => {
+        const maxDim = 1600;
+        const needsResize = img.width > maxDim || img.height > maxDim || file.size > 450 * 1024;
+        if (!needsResize) {
+          resolve({
+            dataUrl: originalDataUrl,
+            sizeText: (file.size / (1024 * 1024)).toFixed(2) + ' MB',
+          });
+          return;
+        }
+
+        const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+        const targetW = Math.max(1, Math.round(img.width * scale));
+        const targetH = Math.max(1, Math.round(img.height * scale));
+        const canvas = document.createElement('canvas');
+        canvas.width = targetW;
+        canvas.height = targetH;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          resolve({
+            dataUrl: originalDataUrl,
+            sizeText: (file.size / (1024 * 1024)).toFixed(2) + ' MB',
+          });
+          return;
+        }
+
+        ctx.drawImage(img, 0, 0, targetW, targetH);
+        const compressed = canvas.toDataURL('image/jpeg', 0.84);
+        const approxBytes = Math.round((compressed.length * 3) / 4);
+        const sizeLabel =
+          approxBytes < 1024 * 1024
+            ? Math.max(1, Math.round(approxBytes / 1024)) + ' KB'
+            : (approxBytes / (1024 * 1024)).toFixed(2) + ' MB';
+
+        resolve({ dataUrl: compressed, sizeText: sizeLabel });
+      };
+      img.src = originalDataUrl;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
 export const FileUploader: React.FC<FileUploaderProps> = ({
   label,
   accept,
   value,
   onChange,
-  placeholder = 'Upload file or enter URL...',
+  placeholder,
   type = 'image',
 }) => {
   const [dragActive, setDragActive] = useState(false);
   const [fileDetails, setFileDetails] = useState('');
+  const [sizeWarning, setSizeWarning] = useState('');
   const [imgError, setImgError] = useState(false);
 
-  const handleFile = (file: File) => {
+  const effectivePlaceholder =
+    placeholder ||
+    (type === 'image'
+      ? 'Upload image or paste ImgBB / direct image URL (https://i.ibb.co/...)'
+      : type === 'video'
+      ? 'Paste Google Drive share link or upload video from gallery...'
+      : type === 'audio'
+      ? 'Paste Google Drive link or upload audio MP3...'
+      : 'Upload document file or paste download link...');
+
+  const browseButtonLabel =
+    type === 'video'
+      ? 'Upload from Gallery'
+      : type === 'image'
+      ? 'Upload Image'
+      : type === 'audio'
+      ? 'Upload Audio'
+      : 'Browse File';
+
+  const handleFile = async (file: File) => {
     if (!file) return;
-    const sizeMB = (file.size / (1024 * 1024)).toFixed(2) + ' MB';
-    setFileDetails(`${file.name} (${sizeMB})`);
     setImgError(false);
+
+    if (type === 'image') {
+      try {
+        const { dataUrl, sizeText } = await compressImageFile(file);
+        setFileDetails(`${file.name} (${sizeText})`);
+        setSizeWarning('');
+        onChange(dataUrl, file.name, sizeText);
+        return;
+      } catch {
+        // Fallback to raw FileReader below
+      }
+    }
+
+    const mbValue = file.size / (1024 * 1024);
+    const sizeMB = mbValue.toFixed(2) + ' MB';
+    setFileDetails(`${file.name} (${sizeMB})`);
+
+    if (mbValue > 3.5) {
+      setSizeWarning(
+        `Large file selected (${sizeMB}). On Vercel hosting, files over 3.5 MB may fail to save — ${
+          type === 'image'
+            ? 'an ImgBB URL link is recommended for large photos.'
+            : 'a Google Drive share link is recommended for large media files.'
+        }`
+      );
+    } else {
+      setSizeWarning('');
+    }
+
     const reader = new FileReader();
     reader.onload = () => {
       if (typeof reader.result === 'string') {
@@ -35,6 +146,12 @@ export const FileUploader: React.FC<FileUploaderProps> = ({
     };
     reader.readAsDataURL(file);
   };
+
+  const resolvedImg = type === 'image' ? resolveImageUrl(value) : '';
+  const parsedMedia =
+    value && (type === 'audio' || type === 'video')
+      ? parseMediaSource(value, type === 'video' ? 'Video Message' : 'Audio Sermon')
+      : null;
 
   return (
     <div className="space-y-1.5 text-xs">
@@ -66,7 +183,7 @@ export const FileUploader: React.FC<FileUploaderProps> = ({
       >
         <label className="min-h-[38px] px-3 py-1.5 rounded-lg bg-[#F1ECE7] hover:bg-[#E6E2DE] text-[#5A5A40] text-xs font-bold cursor-pointer shrink-0 flex items-center justify-center gap-1.5 border border-[#DED4C7] transition-colors">
           <Upload className="w-3.5 h-3.5 text-[#A68B67]" />
-          <span>Browse File</span>
+          <span>{browseButtonLabel}</span>
           <input
             type="file"
             accept={accept}
@@ -78,25 +195,48 @@ export const FileUploader: React.FC<FileUploaderProps> = ({
         </label>
 
         <span className="text-[#8C8279] text-[11px] hidden sm:inline shrink-0">
-          or URL:
+          {type === 'image'
+            ? 'or ImgBB / URL:'
+            : type === 'video'
+            ? 'or Drive / URL:'
+            : 'or URL:'}
         </span>
 
         <input
           type="text"
-          placeholder={placeholder}
+          placeholder={effectivePlaceholder}
           value={value || ''}
           onChange={(e) => {
             setImgError(false);
+            setSizeWarning('');
             onChange(e.target.value);
           }}
           className="flex-1 w-full min-h-[38px] bg-[#F8F5F2] border border-[#E6E2DE] rounded-lg px-3 py-1.5 text-xs text-[#2D2D2D] focus:outline-none focus:border-[#5A5A40]"
         />
       </div>
 
-      {value && type === 'image' && !imgError && (
+      {type === 'image' && (
+        <p className="text-[11px] text-[#8C8279]">
+          Upload an image directly from your device (auto-optimized) or paste an ImgBB image URL (https://i.ibb.co/...).
+        </p>
+      )}
+      {type === 'video' && (
+        <p className="text-[11px] text-[#8C8279]">
+          Paste a Google Drive video link or upload directly from your device gallery.
+        </p>
+      )}
+
+      {sizeWarning && (
+        <div className="p-2.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-[11px] flex items-start gap-2">
+          <AlertTriangle className="w-4 h-4 shrink-0 text-amber-600 mt-0.5" />
+          <span>{sizeWarning}</span>
+        </div>
+      )}
+
+      {resolvedImg && type === 'image' && !imgError && (
         <div className="mt-1.5 w-20 h-20 rounded-lg overflow-hidden border border-[#E6E2DE] bg-stone-100 relative">
           <img
-            src={value}
+            src={resolvedImg}
             alt="Upload preview"
             className="w-full h-full object-cover object-top"
             referrerPolicy="no-referrer"
@@ -104,7 +244,10 @@ export const FileUploader: React.FC<FileUploaderProps> = ({
           />
           <button
             type="button"
-            onClick={() => onChange('')}
+            onClick={() => {
+              setSizeWarning('');
+              onChange('');
+            }}
             aria-label="Remove image"
             className="absolute top-1 right-1 p-0.5 bg-stone-900/80 text-white rounded-full w-5 h-5 flex items-center justify-center hover:bg-stone-900"
           >
@@ -113,26 +256,24 @@ export const FileUploader: React.FC<FileUploaderProps> = ({
         </div>
       )}
 
-      {value && type === 'audio' && (
+      {parsedMedia && parsedMedia.isPlayable && (
         <div className="mt-1.5">
-          <audio controls src={value} className="w-full h-8 accent-[#5A5A40]" />
-        </div>
-      )}
-
-      {value && type === 'video' && (
-        <div className="mt-1.5">
-          {value.includes('youtube.com') || value.includes('youtu.be') ? (
-            <div className="aspect-video w-full max-w-xs rounded-lg overflow-hidden border border-[#E6E2DE]">
+          {parsedMedia.embedUrl ? (
+            <div className="aspect-video w-full max-w-xs rounded-lg overflow-hidden border border-[#E6E2DE] bg-black">
               <iframe
-                src={value.replace('watch?v=', 'embed/')}
-                className="w-full h-full"
-                title="Video preview"
+                src={parsedMedia.embedUrl}
+                allow="autoplay; fullscreen"
+                allowFullScreen
+                className="w-full h-full border-0"
+                title="Media preview"
               />
             </div>
+          ) : parsedMedia.kind === 'audio' ? (
+            <audio controls src={parsedMedia.playableUrl} className="w-full h-8 accent-[#5A5A40]" />
           ) : (
             <video
               controls
-              src={value}
+              src={parsedMedia.playableUrl}
               className="w-full max-w-xs max-h-36 rounded-lg border border-[#E6E2DE]"
             />
           )}

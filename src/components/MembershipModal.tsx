@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Member, Language } from '../types';
 import { fullTivTranslations } from '../lib/localize';
 import { submitMemberRegistration } from '../lib/api';
@@ -46,6 +46,14 @@ export const MembershipModal: React.FC<MembershipModalProps> = ({
   const [error, setError] = useState('');
   const [registeredMember, setRegisteredMember] = useState<Member | null>(null);
   const [copiedId, setCopiedId] = useState(false);
+
+  useEffect(() => {
+    if (!isOpen) {
+      setError('');
+      setRegisteredMember(null);
+      setCopiedId(false);
+    }
+  }, [isOpen]);
 
   if (!isOpen) return null;
 

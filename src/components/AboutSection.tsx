@@ -132,17 +132,14 @@ export const AboutSection: React.FC<AboutSectionProps> = ({
     >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-14">
         {/* Section Header */}
-        <div className="text-center max-w-3xl mx-auto space-y-3">
-          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#A68B67]">
-            {isTiv ? tv.aboutEyebrow : 'About GGMI'}
-          </p>
+        <div className="text-center max-w-2xl mx-auto space-y-2">
           <h2 className="text-2xl sm:text-4xl lg:text-[42px] font-extrabold text-[#2D2D2D] tracking-tight leading-tight">
-            {isTiv ? tv.aboutHeading : 'Our Mission, Vision, and Identity'}
+            {isTiv ? tv.aboutHeading : 'About GGMI'}
           </h2>
           <p className="text-[#6B635B] text-sm sm:text-base leading-relaxed">
             {isTiv
               ? tv.aboutSubtitle
-              : 'Global Gospel Missions Initiative (GGMI) is a spirit-led, non-profit, interdenominational missionary ministry founded to proclaim the total gospel of Jesus Christ to all nations.'}
+              : 'An interdenominational missionary ministry founded to proclaim the gospel of Jesus Christ to all nations.'}
           </p>
         </div>
 
@@ -221,20 +218,12 @@ export const AboutSection: React.FC<AboutSectionProps> = ({
           </div>
         </div>
 
-        {/* 9 Core Outreach Activities */}
+        {/* Outreach Activities */}
         <div className="space-y-6 pt-8 border-t border-[#E6E2DE]">
-          <div className="text-center max-w-2xl mx-auto space-y-2">
-            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#A68B67]">
-              {isTiv ? tv.activitiesEyebrow : 'Evangelism & Empowerment Operations'}
-            </p>
+          <div className="text-center max-w-2xl mx-auto space-y-1.5">
             <h3 className="text-xl sm:text-3xl font-bold text-[#2D2D2D]">
-              {isTiv ? tv.activitiesHeading : 'Key Outreach Activities & Services'}
+              {isTiv ? tv.activitiesHeading : 'Ministry Outreach & Services'}
             </h3>
-            <p className="text-[#6B635B] text-xs sm:text-sm">
-              {isTiv
-                ? tv.activitiesSub
-                : 'Comprehensive holistic ministry touching souls, minds, health, and livelihoods across rural fields'}
-            </p>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5 items-stretch">

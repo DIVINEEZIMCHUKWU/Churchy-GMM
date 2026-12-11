@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Testimonial, Language } from '../types';
 import { fullTivTranslations } from '../lib/localize';
 import { Quote, Play, X, User } from 'lucide-react';
+import { resolveImageUrl } from '../lib/media';
 
 interface TestimonialsSectionProps {
   testimonials: Testimonial[];
@@ -29,17 +30,14 @@ export const TestimonialsSection: React.FC<TestimonialsSectionProps> = ({
     >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-10">
         {/* Header */}
-        <div className="text-center max-w-3xl mx-auto space-y-2.5">
-          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#A68B67]">
-            {isTiv ? tv.testimonialsEyebrow : 'Testimonies of Transformation'}
-          </p>
+        <div className="text-center max-w-2xl mx-auto space-y-2">
           <h2 className="text-2xl sm:text-4xl lg:text-[42px] font-extrabold text-[#2D2D2D] tracking-tight">
             {isTiv ? tv.testimonialsHeading : 'Lives Transformed by the Gospel'}
           </h2>
           <p className="text-[#6B635B] text-sm sm:text-base">
             {isTiv
               ? tv.testimonialsSub
-              : 'Read and watch real stories of salvation, divine healing during medical outreach, and spiritual growth from GGMI mission fields.'}
+              : 'Stories of salvation, healing, and spiritual growth from GGMI mission fields.'}
           </p>
         </div>
 
@@ -79,7 +77,7 @@ export const TestimonialsSection: React.FC<TestimonialsSectionProps> = ({
                 {t.imageUrl && !failedImages[t.id] ? (
                   <div className="h-44 rounded-xl overflow-hidden relative mb-2 border border-[#E6E2DE] bg-[#F8F5F2]">
                     <img
-                      src={t.imageUrl}
+                      src={resolveImageUrl(t.imageUrl)}
                       alt={t.name}
                       referrerPolicy="no-referrer"
                       onError={() => setFailedImages((prev) => ({ ...prev, [t.id]: true }))}

@@ -7,15 +7,12 @@ import {
   X,
   HeartHandshake,
   Building2,
-  CreditCard,
   Smartphone,
-  Globe,
   Copy,
   Check,
   CheckCircle2,
   Printer,
   ShieldCheck,
-  Lock,
   ArrowRight,
   ChevronLeft,
 } from 'lucide-react';
@@ -27,7 +24,7 @@ interface DonationModalProps {
   onDonationAdded?: (donation: DonationRecord) => void;
 }
 
-type PaymentGateway = 'paystack' | 'flutterwave' | 'stripe' | 'ussd' | 'bank';
+type PaymentGateway = 'bank' | 'ussd';
 
 export const DonationModal: React.FC<DonationModalProps> = ({
   isOpen,
@@ -44,10 +41,10 @@ export const DonationModal: React.FC<DonationModalProps> = ({
     amount: 10000,
     currency: 'NGN',
     designation: 'General Missions',
-    paymentMethod: 'Online Card',
+    paymentMethod: 'Bank Transfer',
   });
 
-  const [selectedGateway, setSelectedGateway] = useState<PaymentGateway>('paystack');
+  const [selectedGateway, setSelectedGateway] = useState<PaymentGateway>('bank');
   const [copiedAccount, setCopiedAccount] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -62,22 +59,32 @@ export const DonationModal: React.FC<DonationModalProps> = ({
 
   const bankAccounts = [
     {
+      bank: 'United Bank for Africa (UBA)',
+      accountName: 'Global Gospel Missions Initiative',
+      accountNumber: '1029754091',
+      currency: 'NGN (Naira)',
+      ussdHint: '*919#',
+    },
+    {
       bank: 'Zenith Bank',
       accountName: 'Global Gospel Missions Initiative',
       accountNumber: '1015882910',
       currency: 'NGN (Naira)',
+      ussdHint: '*966#',
     },
     {
       bank: 'Guaranty Trust Bank (GTB)',
       accountName: 'Global Gospel Missions Initiative',
       accountNumber: '0123987654',
       currency: 'NGN (Naira)',
+      ussdHint: '*737#',
     },
     {
       bank: 'First Bank of Nigeria',
       accountName: 'Global Gospel Missions Initiative',
       accountNumber: '2034567890',
       currency: 'USD (Domiciliary)',
+      ussdHint: '*894#',
     },
   ];
 
@@ -90,7 +97,7 @@ export const DonationModal: React.FC<DonationModalProps> = ({
   const handleProcessPayment = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
-    if (!formData.donorName || !formData.amount) {
+    if (!formData.donorName?.trim() || !formData.amount || formData.amount <= 0) {
       setError(
         isTiv
           ? tv.donErrRequired
@@ -101,20 +108,12 @@ export const DonationModal: React.FC<DonationModalProps> = ({
 
     setLoading(true);
     try {
-      const methodLabel =
-        selectedGateway === 'paystack'
-          ? 'Paystack Online Gateway'
-          : selectedGateway === 'flutterwave'
-          ? 'Flutterwave Secure'
-          : selectedGateway === 'stripe'
-          ? 'Stripe International'
-          : selectedGateway === 'ussd'
-          ? 'USSD Quick Transfer'
-          : 'Bank Transfer';
+      const methodLabel: DonationRecord['paymentMethod'] =
+        selectedGateway === 'ussd' ? 'USSD' : 'Bank Transfer';
 
       const record = await submitDonation({
         ...formData,
-        paymentMethod: methodLabel as DonationRecord['paymentMethod'],
+        paymentMethod: methodLabel,
       });
       setDonationReceipt(record);
       setStep('receipt');
@@ -125,7 +124,7 @@ export const DonationModal: React.FC<DonationModalProps> = ({
           ? err.message
           : isTiv
           ? 'Pamen inyaregh fatyô ga. Kighir shi nôngo.'
-          : 'Payment processing failed. Please try again.'
+          : 'Unable to log donation right now. Please try again.'
       );
     } finally {
       setLoading(false);
@@ -162,6 +161,7 @@ export const DonationModal: React.FC<DonationModalProps> = ({
           <button
             type="button"
             onClick={onClose}
+            aria-label="Close donation dialog"
             className="p-2 rounded-lg text-[#8C8279] hover:text-[#2D2D2D] hover:bg-[#E6E2DE] transition-colors shrink-0"
           >
             <X className="w-5 h-5" />
@@ -237,7 +237,7 @@ export const DonationModal: React.FC<DonationModalProps> = ({
 
                   <div className="text-[11px] text-[#6B635B] pt-1">
                     <span>
-                      {isTiv ? tv.donGatewayLabel : 'Payment Gateway:'}{' '}
+                      {isTiv ? tv.donGatewayLabel : 'Payment Method:'}{' '}
                       <strong>{donationReceipt.paymentMethod}</strong>
                     </span>
                   </div>
@@ -286,16 +286,16 @@ export const DonationModal: React.FC<DonationModalProps> = ({
           ) : (
             <div className="space-y-6">
               {/* Progress Indicator */}
-              <div className="flex items-center justify-between pb-4 border-b border-[#E6E2DE] text-xs font-bold text-[#6B635B]">
+              <div className="flex items-center justify-between pb-4 border-b border-[#E6E2DE] text-xs font-bold text-[#6B635B] gap-1">
                 <button
                   type="button"
                   onClick={() => setStep('amount')}
-                  className={`flex items-center gap-1.5 ${
+                  className={`flex items-center gap-1.5 min-w-0 ${
                     step === 'amount' ? 'text-[#5A5A40]' : 'text-[#8C8279]'
                   }`}
                 >
                   <span
-                    className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] ${
+                    className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] shrink-0 ${
                       step === 'amount'
                         ? 'bg-[#5A5A40] text-white'
                         : 'bg-[#E6E2DE] text-[#6B635B]'
@@ -303,18 +303,18 @@ export const DonationModal: React.FC<DonationModalProps> = ({
                   >
                     1
                   </span>
-                  <span>{isTiv ? tv.donStep1 : 'Amount & Designation'}</span>
+                  <span className="truncate">{isTiv ? tv.donStep1 : 'Amount & Purpose'}</span>
                 </button>
                 <span className="text-[#E6E2DE]">›</span>
                 <button
                   type="button"
-                  onClick={() => formData.amount && formData.donorName && setStep('method')}
-                  className={`flex items-center gap-1.5 ${
+                  onClick={() => formData.amount && formData.donorName?.trim() && setStep('method')}
+                  className={`flex items-center gap-1.5 min-w-0 ${
                     step === 'method' ? 'text-[#5A5A40]' : 'text-[#8C8279]'
                   }`}
                 >
                   <span
-                    className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] ${
+                    className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] shrink-0 ${
                       step === 'method'
                         ? 'bg-[#5A5A40] text-white'
                         : 'bg-[#E6E2DE] text-[#6B635B]'
@@ -322,16 +322,16 @@ export const DonationModal: React.FC<DonationModalProps> = ({
                   >
                     2
                   </span>
-                  <span>{isTiv ? tv.donStep2 : 'Select Payment Gateway'}</span>
+                  <span className="truncate">{isTiv ? tv.donStep2 : 'Bank / USSD'}</span>
                 </button>
                 <span className="text-[#E6E2DE]">›</span>
                 <span
-                  className={`flex items-center gap-1.5 ${
+                  className={`flex items-center gap-1.5 min-w-0 ${
                     step === 'checkout' ? 'text-[#5A5A40]' : 'text-[#8C8279]'
                   }`}
                 >
                   <span
-                    className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] ${
+                    className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] shrink-0 ${
                       step === 'checkout'
                         ? 'bg-[#5A5A40] text-white'
                         : 'bg-[#E6E2DE] text-[#6B635B]'
@@ -339,7 +339,7 @@ export const DonationModal: React.FC<DonationModalProps> = ({
                   >
                     3
                   </span>
-                  <span>{isTiv ? tv.donStep3 : 'Secure Checkout'}</span>
+                  <span className="truncate">{isTiv ? tv.donStep3 : 'Confirm Transfer'}</span>
                 </span>
               </div>
 
@@ -371,7 +371,7 @@ export const DonationModal: React.FC<DonationModalProps> = ({
                       <div className="col-span-2">
                         <input
                           type="number"
-                          min="500"
+                          min="100"
                           value={formData.amount || ''}
                           onChange={(e) =>
                             setFormData({ ...formData, amount: parseFloat(e.target.value) || 0 })
@@ -485,11 +485,11 @@ export const DonationModal: React.FC<DonationModalProps> = ({
                   <div className="pt-2 flex justify-end">
                     <button
                       type="button"
-                      disabled={!formData.amount || !formData.donorName?.trim()}
+                      disabled={!formData.amount || formData.amount <= 0 || !formData.donorName?.trim()}
                       onClick={() => setStep('method')}
                       className="px-6 py-3 rounded-xl bg-[#5A5A40] hover:bg-[#484833] disabled:opacity-50 text-white font-bold text-xs shadow-md flex items-center gap-2"
                     >
-                      {isTiv ? tv.donProceedBtn : 'Proceed to Payment Options'}{' '}
+                      {isTiv ? tv.donProceedBtn : 'Proceed to Bank & USSD Details'}{' '}
                       <ArrowRight className="w-4 h-4" />
                     </button>
                   </div>
@@ -500,7 +500,7 @@ export const DonationModal: React.FC<DonationModalProps> = ({
                 <div className="space-y-5">
                   <div className="flex items-center justify-between">
                     <h3 className="font-bold text-sm text-[#2D2D2D]">
-                      {isTiv ? tv.donSelectGatewayTitle : 'Select Online Payment Gateway'}
+                      {isTiv ? tv.donSelectGatewayTitle : 'Official Bank Account & USSD'}
                     </h3>
                     <button
                       type="button"
@@ -515,84 +515,6 @@ export const DonationModal: React.FC<DonationModalProps> = ({
                     <button
                       type="button"
                       onClick={() => {
-                        setSelectedGateway('paystack');
-                        setStep('checkout');
-                      }}
-                      className="p-4 rounded-xl border border-[#E6E2DE] hover:border-[#5A5A40] bg-[#F8F5F2] hover:bg-[#F1ECE7] text-left transition-all flex flex-col justify-between gap-3 group"
-                    >
-                      <div className="flex items-center justify-between w-full">
-                        <span className="px-2.5 py-1 rounded-md bg-[#091133] text-white font-black text-[11px] tracking-wider">
-                          PAYSTACK
-                        </span>
-                        <CreditCard className="w-4 h-4 text-[#5A5A40] group-hover:scale-110 transition-transform" />
-                      </div>
-                      <div>
-                        <div className="font-bold text-[#2D2D2D] text-sm">
-                          {isTiv ? tv.donPaystackTitle : 'Paystack Secure Gateway'}
-                        </div>
-                        <p className="text-[11px] text-[#6B635B] mt-0.5">
-                          {isTiv
-                            ? tv.donPaystackSub
-                            : 'Instant Debit/Credit Cards, Bank Transfer, USSD & Mobile Money (NGN)'}
-                        </p>
-                      </div>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setSelectedGateway('flutterwave');
-                        setStep('checkout');
-                      }}
-                      className="p-4 rounded-xl border border-[#E6E2DE] hover:border-[#5A5A40] bg-[#F8F5F2] hover:bg-[#F1ECE7] text-left transition-all flex flex-col justify-between gap-3 group"
-                    >
-                      <div className="flex items-center justify-between w-full">
-                        <span className="px-2.5 py-1 rounded-md bg-[#F5A623] text-stone-950 font-black text-[11px] tracking-wider">
-                          FLUTTERWAVE
-                        </span>
-                        <Smartphone className="w-4 h-4 text-[#5A5A40] group-hover:scale-110 transition-transform" />
-                      </div>
-                      <div>
-                        <div className="font-bold text-[#2D2D2D] text-sm">
-                          {isTiv ? tv.donFlutterwaveTitle : 'Flutterwave Checkout'}
-                        </div>
-                        <p className="text-[11px] text-[#6B635B] mt-0.5">
-                          {isTiv
-                            ? tv.donFlutterwaveSub
-                            : 'Fast African & Global Card Payments, Barter & Bank Transfer'}
-                        </p>
-                      </div>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setSelectedGateway('stripe');
-                        setStep('checkout');
-                      }}
-                      className="p-4 rounded-xl border border-[#E6E2DE] hover:border-[#5A5A40] bg-[#F8F5F2] hover:bg-[#F1ECE7] text-left transition-all flex flex-col justify-between gap-3 group"
-                    >
-                      <div className="flex items-center justify-between w-full">
-                        <span className="px-2.5 py-1 rounded-md bg-[#635BFF] text-white font-black text-[11px] tracking-wider">
-                          STRIPE
-                        </span>
-                        <Globe className="w-4 h-4 text-[#5A5A40] group-hover:scale-110 transition-transform" />
-                      </div>
-                      <div>
-                        <div className="font-bold text-[#2D2D2D] text-sm">
-                          {isTiv ? tv.donStripeTitle : 'Stripe International'}
-                        </div>
-                        <p className="text-[11px] text-[#6B635B] mt-0.5">
-                          {isTiv
-                            ? tv.donStripeSub
-                            : 'Global Visa, Mastercard, Apple Pay, Google Pay in USD, GBP & EUR'}
-                        </p>
-                      </div>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => {
                         setSelectedGateway('bank');
                         setStep('checkout');
                       }}
@@ -600,18 +522,44 @@ export const DonationModal: React.FC<DonationModalProps> = ({
                     >
                       <div className="flex items-center justify-between w-full">
                         <span className="px-2.5 py-1 rounded-md bg-[#5A5A40] text-white font-black text-[11px] tracking-wider">
-                          BANK / USSD
+                          BANK TRANSFER
                         </span>
                         <Building2 className="w-4 h-4 text-[#5A5A40] group-hover:scale-110 transition-transform" />
                       </div>
                       <div>
                         <div className="font-bold text-[#2D2D2D] text-sm">
-                          {isTiv ? tv.donBankTitle : 'Official Bank Account & USSD'}
+                          {isTiv ? tv.donBankTitle : 'Official Bank Transfer'}
                         </div>
                         <p className="text-[11px] text-[#6B635B] mt-0.5">
                           {isTiv
                             ? tv.donBankSub
-                            : 'Direct transfer to Zenith Bank, GTB or First Bank with instant receipt logging'}
+                            : 'Direct bank transfer to UBA, Zenith Bank, GTB, or First Bank with instant receipt logging'}
+                        </p>
+                      </div>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedGateway('ussd');
+                        setStep('checkout');
+                      }}
+                      className="p-4 rounded-xl border border-[#E6E2DE] hover:border-[#5A5A40] bg-[#F8F5F2] hover:bg-[#F1ECE7] text-left transition-all flex flex-col justify-between gap-3 group"
+                    >
+                      <div className="flex items-center justify-between w-full">
+                        <span className="px-2.5 py-1 rounded-md bg-[#A68B67] text-white font-black text-[11px] tracking-wider">
+                          USSD CODE
+                        </span>
+                        <Smartphone className="w-4 h-4 text-[#5A5A40] group-hover:scale-110 transition-transform" />
+                      </div>
+                      <div>
+                        <div className="font-bold text-[#2D2D2D] text-sm">
+                          {isTiv ? tv.donUssdTitle : 'USSD Quick Transfer'}
+                        </div>
+                        <p className="text-[11px] text-[#6B635B] mt-0.5">
+                          {isTiv
+                            ? tv.donUssdSub
+                            : 'Dial your bank USSD code from any mobile phone to transfer to GGMI accounts'}
                         </p>
                       </div>
                     </button>
@@ -624,21 +572,13 @@ export const DonationModal: React.FC<DonationModalProps> = ({
                   <div className="flex items-center justify-between pb-3 border-b border-[#E6E2DE]">
                     <div>
                       <h3 className="font-bold text-sm text-[#2D2D2D]">
-                        {selectedGateway === 'paystack'
+                        {selectedGateway === 'ussd'
                           ? isTiv
-                            ? tv.donPaystackTitle
-                            : 'Paystack Secure Checkout'
-                          : selectedGateway === 'flutterwave'
-                          ? isTiv
-                            ? tv.donFlutterwaveTitle
-                            : 'Flutterwave Payment Window'
-                          : selectedGateway === 'stripe'
-                          ? isTiv
-                            ? tv.donStripeTitle
-                            : 'Stripe Global Checkout'
+                            ? tv.donUssdTitle
+                            : 'USSD Quick Transfer & Confirmation'
                           : isTiv
                           ? tv.donBankTitle
-                          : 'Bank Transfer & USSD Confirmation'}
+                          : 'Official GGMI Bank Transfer'}
                       </h3>
                       <p className="text-[11px] text-[#6B635B]">
                         {currencySymbol}
@@ -665,100 +605,64 @@ export const DonationModal: React.FC<DonationModalProps> = ({
                     </div>
                   )}
 
-                  {selectedGateway === 'bank' ? (
-                    <div className="space-y-4">
-                      <div className="p-3.5 bg-[#F1ECE7] rounded-xl border border-[#DED4C7] text-xs text-[#5A5A40] space-y-2">
-                        <p className="font-bold">
-                          {isTiv
-                            ? tv.donOfficialAccountsTitle
-                            : 'Official GGMI Bank Accounts for Transfer:'}
-                        </p>
-                        {bankAccounts.map((acc, idx) => (
-                          <div
-                            key={idx}
-                            className="bg-white p-3 rounded-lg border border-[#E6E2DE] flex items-center justify-between gap-3"
-                          >
-                            <div>
-                              <div className="font-bold text-[#2D2D2D]">
-                                {acc.bank} — {acc.accountNumber}
-                              </div>
-                              <div className="text-[10px] text-[#6B635B]">{acc.accountName}</div>
-                            </div>
-                            <button
-                              type="button"
-                              onClick={() => handleCopy(acc.accountNumber)}
-                              className="px-2.5 py-1 rounded bg-[#F8F5F2] hover:bg-[#F1ECE7] text-[#5A5A40] font-bold text-[10px] border border-[#E6E2DE] flex items-center gap-1"
-                            >
-                              {copiedAccount === acc.accountNumber ? (
-                                <Check className="w-3 h-3 text-[#5A5A40]" />
-                              ) : (
-                                <Copy className="w-3.5 h-3.5" />
-                              )}
-                              {copiedAccount === acc.accountNumber
-                                ? tv.copiedBtn
-                                : tv.copyBtn}
-                            </button>
-                          </div>
-                        ))}
-                      </div>
-
-                      <p className="text-[11px] text-[#6B635B] italic">
+                  <div className="space-y-3">
+                    <div className="p-3.5 bg-[#F1ECE7] rounded-xl border border-[#DED4C7] text-xs text-[#5A5A40] space-y-2.5">
+                      <p className="font-bold">
                         {isTiv
-                          ? tv.donBankAfterHint
-                          : 'After transferring, click below to log your gift and generate your official stamped GGMI receipt instantly.'}
+                          ? tv.donOfficialAccountsTitle
+                          : 'Official GGMI Bank Accounts for Transfer:'}
                       </p>
-                    </div>
-                  ) : (
-                    <div className="bg-[#F8F5F2] p-4 rounded-xl border border-[#E6E2DE] space-y-3">
-                      <div className="flex items-center justify-between text-[11px] font-bold text-[#6B635B]">
-                        <span className="flex items-center gap-1 text-[#5A5A40]">
-                          <Lock className="w-3.5 h-3.5" />{' '}
-                          {isTiv ? tv.donSslLabel : '256-Bit SSL Encrypted Gateway'}
-                        </span>
-                        <span>
-                          {isTiv ? tv.donInstantSettlement : 'Instant Settlement'}
-                        </span>
-                      </div>
-
-                      <div className="space-y-1">
-                        <label className="block text-[11px] font-bold text-[#6B635B]">
-                          {isTiv ? tv.donCardNumberLabel : 'Debit / Credit Card Number'}
-                        </label>
-                        <input
-                          type="text"
-                          defaultValue="5399 4182 9012 3845"
-                          placeholder="5399 •••• •••• ••••"
-                          className="w-full bg-white border border-[#E6E2DE] rounded-lg p-2.5 text-[#2D2D2D] tabular-nums text-xs"
-                        />
-                      </div>
-
-                      <div className="grid grid-cols-2 gap-3">
-                        <div>
-                          <label className="block text-[11px] font-bold text-[#6B635B]">
-                            {isTiv ? tv.donExpiryLabel : 'Expiry Date'}
-                          </label>
-                          <input
-                            type="text"
-                            defaultValue="12/28"
-                            placeholder="MM/YY"
-                            className="w-full bg-white border border-[#E6E2DE] rounded-lg p-2.5 text-[#2D2D2D] tabular-nums text-xs"
-                          />
+                      {bankAccounts.map((acc) => (
+                        <div
+                          key={acc.accountNumber}
+                          className="bg-white p-3 rounded-lg border border-[#E6E2DE] flex items-center justify-between gap-3"
+                        >
+                          <div className="min-w-0">
+                            <div className="font-bold text-[#2D2D2D] break-words">
+                              {acc.bank} — <span className="tabular-nums">{acc.accountNumber}</span>
+                            </div>
+                            <div className="text-[10px] text-[#6B635B]">
+                              {acc.accountName} · {acc.currency}
+                              {selectedGateway === 'ussd' ? ` · USSD: ${acc.ussdHint}` : ''}
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => handleCopy(acc.accountNumber)}
+                            className="px-2.5 py-1.5 rounded bg-[#F8F5F2] hover:bg-[#F1ECE7] text-[#5A5A40] font-bold text-[10px] border border-[#E6E2DE] flex items-center gap-1 shrink-0"
+                          >
+                            {copiedAccount === acc.accountNumber ? (
+                              <Check className="w-3 h-3 text-[#5A5A40]" />
+                            ) : (
+                              <Copy className="w-3.5 h-3.5" />
+                            )}
+                            {copiedAccount === acc.accountNumber
+                              ? tv.copiedBtn
+                              : tv.copyBtn}
+                          </button>
                         </div>
-                        <div>
-                          <label className="block text-[11px] font-bold text-[#6B635B]">
-                            {isTiv ? tv.donCvvLabel : 'CVV / PIN'}
-                          </label>
-                          <input
-                            type="password"
-                            maxLength={4}
-                            defaultValue="882"
-                            placeholder="3 digits"
-                            className="w-full bg-white border border-[#E6E2DE] rounded-lg p-2.5 text-[#2D2D2D] tabular-nums text-xs"
-                          />
-                        </div>
-                      </div>
+                      ))}
                     </div>
-                  )}
+
+                    {selectedGateway === 'ussd' && (
+                      <div className="p-3 rounded-xl bg-[#F8F5F2] border border-[#E6E2DE] text-[11px] text-[#6B635B] space-y-1">
+                        <div className="font-bold text-[#2D2D2D]">
+                          {isTiv ? tv.donUssdGuideTitle : 'Quick USSD Dial Codes:'}
+                        </div>
+                        <p>
+                          UBA: <strong>*919#</strong> · Zenith: <strong>*966#</strong> · GTBank:{' '}
+                          <strong>*737#</strong> · First Bank: <strong>*894#</strong> · Access:{' '}
+                          <strong>*901#</strong>
+                        </p>
+                      </div>
+                    )}
+
+                    <p className="text-[11px] text-[#6B635B] italic">
+                      {isTiv
+                        ? tv.donBankAfterHint
+                        : 'After transferring, click below to log your gift and generate your official stamped GGMI receipt instantly.'}
+                    </p>
+                  </div>
 
                   <div className="pt-3 flex items-center justify-end gap-3">
                     <button
@@ -777,8 +681,8 @@ export const DonationModal: React.FC<DonationModalProps> = ({
                       {loading
                         ? isTiv
                           ? tv.donProcessingBtn
-                          : 'Processing Secure Payment...'
-                        : `${isTiv ? tv.donCompletePrefix : 'Complete'} ${currencySymbol}${formData.amount?.toLocaleString()}${isTiv ? '' : ' Payment'}`}
+                          : 'Recording Donation...'
+                        : `${isTiv ? tv.donCompletePrefix : 'Confirm & Log'} ${currencySymbol}${formData.amount?.toLocaleString()}`}
                     </button>
                   </div>
                 </form>

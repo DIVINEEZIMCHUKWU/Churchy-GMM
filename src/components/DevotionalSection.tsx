@@ -34,10 +34,7 @@ export const DevotionalSection: React.FC<DevotionalSectionProps> = ({
     >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-10">
         {/* Section Header */}
-        <div className="text-center max-w-3xl mx-auto space-y-2.5">
-          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#A68B67]">
-            {t.todayDevotionalBadge}
-          </p>
+        <div className="text-center max-w-2xl mx-auto space-y-2">
           <h2 className="text-2xl sm:text-4xl lg:text-[42px] font-extrabold text-[#2D2D2D] tracking-tight">
             {t.devotionalsHeading}
           </h2>

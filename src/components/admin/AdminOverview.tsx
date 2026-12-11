@@ -10,8 +10,6 @@ import {
   Volume2,
   FileText,
   Image as ImageIcon,
-  Radio,
-  Tv,
   Award,
   Quote,
   ArrowUpRight,
@@ -35,11 +33,6 @@ export const AdminOverview: React.FC<AdminOverviewProps> = ({
   const totalDonationsNaira = appState.donations
     .filter((d) => d.currency === 'NGN' || !d.currency)
     .reduce((acc, d) => acc + d.amount, 0);
-
-  const totalSoulsReached = appState.outreachReports.reduce(
-    (acc, r) => acc + (r.soulsReached || 0),
-    0
-  );
 
   const tivCount = appState.conferenceRegistrations.filter(
     (c) => c.preferredStudyClass === 'Tiv'
@@ -155,12 +148,6 @@ export const AdminOverview: React.FC<AdminOverviewProps> = ({
       tab: 'donations',
     },
     {
-      label: 'Outreach Souls Reached',
-      value: totalSoulsReached.toLocaleString(),
-      meta: `${appState.outreachReports.length} field reports`,
-      tab: 'outreach',
-    },
-    {
       label: 'Repository Resources',
       value: appState.materials.length,
       meta: `${appState.devotionals.length} devotionals`,
@@ -178,42 +165,60 @@ export const AdminOverview: React.FC<AdminOverviewProps> = ({
     { label: 'Post Devotional', tab: 'devotionals', openNew: true, icon: BookOpen },
     { label: 'Upload Sermon', tab: 'audioVideo', openNew: true, icon: Volume2 },
     { label: 'Upload Literature', tab: 'literature', openNew: true, icon: FileText },
-    { label: 'Add Outreach Report', tab: 'outreach', openNew: true, icon: Users },
     { label: 'Upload Photo', tab: 'gallery', openNew: true, icon: ImageIcon },
-    { label: 'Post News Ticker', tab: 'news', openNew: true, icon: Radio },
-    { label: 'Manage Leadership', tab: 'leadership', openNew: true, icon: Award },
+    { label: 'Leadership', tab: 'leadership', openNew: true, icon: Award },
     { label: 'Add Testimonial', tab: 'testimonials', openNew: true, icon: Quote },
-    { label: 'Schedule Event', tab: 'events', openNew: true, icon: CalendarCheck },
-    { label: 'Stream & Zoom Links', tab: 'virtualLinks', icon: Tv },
     { label: 'Manage FAQs', tab: 'faqs', openNew: true, icon: HelpCircle },
   ];
+
+  const latestMembers = useMemo(
+    () =>
+      [...appState.members]
+        .sort(
+          (a, b) =>
+            new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime()
+        )
+        .slice(0, 5),
+    [appState.members]
+  );
+
+  const latestConferences = useMemo(
+    () =>
+      [...appState.conferenceRegistrations]
+        .sort(
+          (a, b) =>
+            new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime()
+        )
+        .slice(0, 5),
+    [appState.conferenceRegistrations]
+  );
 
   return (
     <div className="space-y-6">
       {/* KPI Grid */}
-      <div className="grid grid-cols-1 xs:grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3">
+      <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-2.5 sm:gap-3">
         {kpiCards.map((kpi) => (
           <button
             key={kpi.label}
             type="button"
             onClick={() => onSelectTab(kpi.tab)}
-            className={`text-left p-4 rounded-xl border transition-colors flex flex-col justify-between gap-2 min-h-[100px] ${
+            className={`text-left p-3.5 sm:p-4 rounded-xl border transition-colors flex flex-col justify-between gap-2 min-h-[96px] min-w-0 ${
               kpi.highlight
                 ? 'bg-amber-50/70 border-amber-300 hover:bg-amber-50'
                 : 'bg-[#F8F5F2] border-[#E6E2DE] hover:bg-[#F1ECE7] hover:border-[#A68B67]'
             }`}
           >
-            <div className="flex items-center justify-between gap-2 w-full">
+            <div className="flex items-center justify-between gap-1.5 w-full min-w-0">
               <span className="text-[11px] font-semibold text-[#6B635B] truncate">
                 {kpi.label}
               </span>
               <ArrowUpRight className="w-3.5 h-3.5 text-[#A68B67] shrink-0" />
             </div>
-            <div className="text-xl sm:text-2xl font-bold text-[#2D2D2D] font-sans tabular-nums">
+            <div className="text-lg sm:text-2xl font-bold text-[#2D2D2D] font-sans tabular-nums truncate">
               {kpi.value}
             </div>
             <span
-              className={`text-[11px] font-medium truncate ${
+              className={`text-[11px] font-medium truncate w-full ${
                 kpi.highlight ? 'text-amber-700 font-semibold' : 'text-[#8C8279]'
               }`}
             >
@@ -221,6 +226,119 @@ export const AdminOverview: React.FC<AdminOverviewProps> = ({
             </span>
           </button>
         ))}
+      </div>
+
+      {/* Live Registrations Tracking Panels */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-5">
+        {/* Latest Member Registrations */}
+        <div className="bg-white rounded-xl border border-[#E6E2DE] overflow-hidden min-w-0">
+          <div className="px-4 py-3 border-b border-[#E6E2DE] bg-[#F8F5F2] flex flex-wrap items-center justify-between gap-2">
+            <h3 className="font-sans font-bold text-sm text-[#2D2D2D] flex items-center gap-2 min-w-0">
+              <Users className="w-4 h-4 text-[#A68B67] shrink-0" />
+              <span className="truncate">Latest Member Registrations</span>
+            </h3>
+            <button
+              type="button"
+              onClick={() => onSelectTab('members')}
+              className="min-h-[34px] px-2.5 py-1 rounded-lg bg-white border border-[#E6E2DE] hover:border-[#A68B67] text-xs font-semibold text-[#5A5A40] flex items-center gap-1 shrink-0"
+            >
+              <span>View All ({appState.members.length})</span>
+              <ArrowUpRight className="w-3.5 h-3.5" />
+            </button>
+          </div>
+
+          {latestMembers.length === 0 ? (
+            <div className="p-6 text-center text-xs text-[#8C8279]">
+              No member registrations recorded yet.
+            </div>
+          ) : (
+            <div className="divide-y divide-[#E6E2DE]">
+              {latestMembers.map((m) => (
+                <button
+                  key={m.id}
+                  type="button"
+                  onClick={() => onSelectTab('members')}
+                  className="w-full px-4 py-3 hover:bg-[#F8F5F2] transition-colors flex items-center justify-between gap-3 text-left"
+                >
+                  <div className="min-w-0 flex-1 space-y-0.5">
+                    <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-[#6B635B]">
+                      <span className="font-bold text-[#A68B67] tabular-nums">
+                        {m.membershipId}
+                      </span>
+                      <span aria-hidden="true">·</span>
+                      <span className="truncate">{m.zone}</span>
+                    </div>
+                    <div className="text-xs sm:text-sm font-bold text-[#2D2D2D] truncate">
+                      {m.firstName} {m.lastName}
+                    </div>
+                    <div className="text-[11px] text-[#6B635B] truncate tabular-nums">
+                      {m.phone} · {m.bornAgainStatus}
+                    </div>
+                  </div>
+                  <span className="text-[11px] text-[#8C8279] tabular-nums shrink-0">
+                    {m.createdAt ? new Date(m.createdAt).toLocaleDateString() : 'New'}
+                  </span>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Latest Conference Delegates */}
+        <div className="bg-white rounded-xl border border-[#E6E2DE] overflow-hidden min-w-0">
+          <div className="px-4 py-3 border-b border-[#E6E2DE] bg-[#F8F5F2] flex flex-wrap items-center justify-between gap-2">
+            <h3 className="font-sans font-bold text-sm text-[#2D2D2D] flex items-center gap-2 min-w-0">
+              <CalendarCheck className="w-4 h-4 text-[#A68B67] shrink-0" />
+              <span className="truncate">Latest Conference Delegates</span>
+            </h3>
+            <button
+              type="button"
+              onClick={() => onSelectTab('conference')}
+              className="min-h-[34px] px-2.5 py-1 rounded-lg bg-white border border-[#E6E2DE] hover:border-[#A68B67] text-xs font-semibold text-[#5A5A40] flex items-center gap-1 shrink-0"
+            >
+              <span>View All ({appState.conferenceRegistrations.length})</span>
+              <ArrowUpRight className="w-3.5 h-3.5" />
+            </button>
+          </div>
+
+          {latestConferences.length === 0 ? (
+            <div className="p-6 text-center text-xs text-[#8C8279]">
+              No conference registrations recorded yet.
+            </div>
+          ) : (
+            <div className="divide-y divide-[#E6E2DE]">
+              {latestConferences.map((c) => (
+                <button
+                  key={c.id}
+                  type="button"
+                  onClick={() => onSelectTab('conference')}
+                  className="w-full px-4 py-3 hover:bg-[#F8F5F2] transition-colors flex items-center justify-between gap-3 text-left"
+                >
+                  <div className="min-w-0 flex-1 space-y-0.5">
+                    <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-[#6B635B]">
+                      <span className="font-bold text-[#A68B67] tabular-nums">
+                        {c.registrationCode}
+                      </span>
+                      <span aria-hidden="true">·</span>
+                      <span className="font-semibold text-[#5A5A40]">
+                        {c.preferredStudyClass} Class
+                      </span>
+                    </div>
+                    <div className="text-xs sm:text-sm font-bold text-[#2D2D2D] truncate">
+                      {c.fullName}
+                    </div>
+                    <div className="text-[11px] text-[#6B635B] truncate tabular-nums">
+                      {c.zone} · Accom: {c.accommodationNeeds} · {c.phone}
+                    </div>
+                  </div>
+                  <span className="text-[11px] text-[#8C8279] tabular-nums shrink-0">
+                    {c.createdAt ? new Date(c.createdAt).toLocaleDateString() : 'New'}
+                  </span>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
       </div>
 
       {/* Quick Actions */}
@@ -242,7 +360,7 @@ export const AdminOverview: React.FC<AdminOverviewProps> = ({
                 key={action.label}
                 type="button"
                 onClick={() => onSelectTab(action.tab, action.openNew)}
-                className="min-h-[44px] px-3 py-2.5 bg-white hover:bg-[#F1ECE7] border border-[#E6E2DE] hover:border-[#A68B67] rounded-xl text-[#2D2D2D] text-xs font-semibold flex items-center gap-2 transition-colors text-left"
+                className="min-h-[44px] min-w-0 px-3 py-2.5 bg-white hover:bg-[#F1ECE7] border border-[#E6E2DE] hover:border-[#A68B67] rounded-xl text-[#2D2D2D] text-xs font-semibold flex items-center gap-2 transition-colors text-left"
               >
                 <Icon className="w-4 h-4 text-[#A68B67] shrink-0" />
                 <span className="truncate">{action.label}</span>

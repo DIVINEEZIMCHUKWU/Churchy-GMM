@@ -1,15 +1,57 @@
 import React, { useState } from 'react';
-import { Language } from '../types';
+import { Language, ContactMessage } from '../types';
 import { fullTivTranslations } from '../lib/localize';
 import { submitContactMessage } from '../lib/api';
-import { PhoneCall, Mail, MapPin, MessageSquare, Send, CheckCircle2, Loader2 } from 'lucide-react';
+import {
+  PhoneCall,
+  Mail,
+  MapPin,
+  MessageSquare,
+  Send,
+  CheckCircle2,
+  Loader2,
+  ExternalLink,
+} from 'lucide-react';
 
 interface ContactSectionProps {
   currentLanguage?: Language;
+  onMessageAdded?: (msg: ContactMessage) => void;
+}
+
+const OFFICIAL_EMAIL = 'globalgospelmissionsinitiative@gmail.com';
+
+function buildEmailLinks(data: {
+  name: string;
+  email: string;
+  phone: string;
+  subject: string;
+  message: string;
+}) {
+  const emailSubject = `[GGMI Website] ${data.subject} - ${data.name}`;
+  const bodyLines = [
+    `Full Name: ${data.name}`,
+    `Email Address: ${data.email}`,
+    data.phone ? `Phone Number: ${data.phone}` : null,
+    `Subject: ${data.subject}`,
+    '',
+    'Message:',
+    data.message,
+  ].filter((line): line is string => line !== null);
+  const emailBody = bodyLines.join('\n');
+
+  return {
+    mailto: `mailto:${OFFICIAL_EMAIL}?subject=${encodeURIComponent(
+      emailSubject
+    )}&body=${encodeURIComponent(emailBody)}`,
+    gmailWeb: `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(
+      OFFICIAL_EMAIL
+    )}&su=${encodeURIComponent(emailSubject)}&body=${encodeURIComponent(emailBody)}`,
+  };
 }
 
 export const ContactSection: React.FC<ContactSectionProps> = ({
   currentLanguage = 'English',
+  onMessageAdded,
 }) => {
   const [formData, setFormData] = useState({
     name: '',
@@ -21,20 +63,44 @@ export const ContactSection: React.FC<ContactSectionProps> = ({
   const [submitted, setSubmitted] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [loading, setLoading] = useState(false);
+  const [emailLinks, setEmailLinks] = useState<{ mailto: string; gmailWeb: string } | null>(null);
 
   const isTiv = currentLanguage === 'Tiv';
   const tv = fullTivTranslations;
 
+  const triggerMailtoRedirect = (mailtoUrl: string) => {
+    const link = document.createElement('a');
+    link.href = mailtoUrl;
+    link.style.display = 'none';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg('');
-    if (!formData.name || !formData.email || !formData.message) return;
+    if (!formData.name.trim() || !formData.email.trim() || !formData.message.trim()) return;
+
+    const payloadSnapshot = {
+      name: formData.name.trim(),
+      email: formData.email.trim(),
+      phone: formData.phone.trim(),
+      subject: formData.subject,
+      message: formData.message.trim(),
+    };
+
     setLoading(true);
     try {
-      await submitContactMessage(formData);
+      const saved = await submitContactMessage(payloadSnapshot);
+      onMessageAdded?.(saved);
+
+      const links = buildEmailLinks(payloadSnapshot);
+      setEmailLinks(links);
       setSubmitted(true);
       setFormData({ name: '', email: '', phone: '', subject: 'General Inquiry', message: '' });
-      setTimeout(() => setSubmitted(false), 5000);
+
+      triggerMailtoRedirect(links.mailto);
     } catch (err: unknown) {
       setErrorMsg(
         err instanceof Error
@@ -55,17 +121,14 @@ export const ContactSection: React.FC<ContactSectionProps> = ({
     >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-10">
         {/* Header */}
-        <div className="text-center max-w-3xl mx-auto space-y-2.5">
-          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#A68B67]">
-            {isTiv ? tv.contactEyebrow : 'Get in Touch'}
-          </p>
+        <div className="text-center max-w-2xl mx-auto space-y-2">
           <h2 className="text-2xl sm:text-4xl lg:text-[42px] font-extrabold text-[#2D2D2D] tracking-tight">
-            {isTiv ? tv.contactHeading : 'Connect with GGMI Headquarters'}
+            {isTiv ? tv.contactHeading : 'Contact GGMI'}
           </h2>
           <p className="text-[#6B635B] text-sm sm:text-base">
             {isTiv
               ? tv.contactSub
-              : 'Have questions about mission partnerships, conference attendance, or requesting gospel tracts? Send us a message today.'}
+              : 'Reach out for partnerships, conference inquiries, prayer, or gospel materials.'}
           </p>
         </div>
 
@@ -189,16 +252,57 @@ export const ContactSection: React.FC<ContactSectionProps> = ({
             )}
 
             {submitted ? (
-              <div className="p-6 bg-[#F1ECE7] border border-[#DED4C7] rounded-xl text-center space-y-2 text-[#5A5A40]">
-                <CheckCircle2 className="w-8 h-8 text-[#A68B67] mx-auto" />
-                <h4 className="font-bold text-base">
-                  {isTiv ? tv.msgSuccessTitle : 'Message Sent Successfully!'}
-                </h4>
-                <p className="text-xs text-[#6B635B]">
-                  {isTiv
-                    ? tv.msgSuccessSub
-                    : 'Thank you for reaching out to GGMI. Our secretariat will respond shortly.'}
-                </p>
+              <div className="p-6 bg-[#F1ECE7] border border-[#DED4C7] rounded-xl text-center space-y-4 text-[#5A5A40]">
+                <CheckCircle2 className="w-9 h-9 text-[#A68B67] mx-auto" />
+                <div className="space-y-1.5">
+                  <h4 className="font-bold text-base text-[#2D2D2D]">
+                    {isTiv ? tv.msgSuccessTitle : 'Message Recorded & Directed to GGMI Email!'}
+                  </h4>
+                  <p className="text-xs text-[#6B635B] max-w-md mx-auto leading-relaxed">
+                    {isTiv
+                      ? tv.msgSuccessSub
+                      : 'Your message has been logged for our Secretariat and prepared for globalgospelmissionsinitiative@gmail.com. Complete or send directly via your email interface below:'}
+                  </p>
+                </div>
+
+                {emailLinks && (
+                  <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-2.5 pt-1">
+                    <a
+                      href={emailLinks.mailto}
+                      className="min-h-[44px] px-4 py-2.5 rounded-xl bg-[#5A5A40] hover:bg-[#484833] text-white text-xs font-bold inline-flex items-center justify-center gap-2 transition-colors shadow-xs"
+                    >
+                      <Mail className="w-4 h-4 text-[#C8AD86] shrink-0" />
+                      <span className="truncate">
+                        {isTiv
+                          ? tv.openEmailAppBtn
+                          : 'Open Email App (globalgospelmissionsinitiative@gmail.com)'}
+                      </span>
+                    </a>
+
+                    <a
+                      href={emailLinks.gmailWeb}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="min-h-[44px] px-4 py-2.5 rounded-xl bg-white hover:bg-[#F8F5F2] text-[#5A5A40] border border-[#DED4C7] text-xs font-bold inline-flex items-center justify-center gap-2 transition-colors"
+                    >
+                      <ExternalLink className="w-4 h-4 text-[#A68B67] shrink-0" />
+                      <span>{isTiv ? tv.openGmailWebBtn : 'Open in Gmail Web'}</span>
+                    </a>
+                  </div>
+                )}
+
+                <div className="pt-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSubmitted(false);
+                      setEmailLinks(null);
+                    }}
+                    className="text-xs font-semibold text-[#5A5A40] hover:underline"
+                  >
+                    {isTiv ? tv.sendAnotherMsgBtn : 'Send Another Message'}
+                  </button>
+                </div>
               </div>
             ) : (
               <form onSubmit={handleSubmit} className="space-y-4 text-xs">
@@ -288,20 +392,27 @@ export const ContactSection: React.FC<ContactSectionProps> = ({
                   />
                 </div>
 
-                <button
-                  type="submit"
-                  disabled={loading}
-                  className="min-h-[44px] w-full sm:w-auto px-6 py-3 rounded-xl bg-[#A68B67] hover:bg-[#8E7657] disabled:opacity-50 text-white font-semibold text-xs shadow-md inline-flex items-center justify-center gap-2 transition-colors"
-                >
-                  {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
-                  {loading
-                    ? isTiv
-                      ? tv.sendingBtn
-                      : 'Sending...'
-                    : isTiv
-                    ? tv.sendMsgBtn
-                    : 'Send Message'}
-                </button>
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
+                  <button
+                    type="submit"
+                    disabled={loading}
+                    className="min-h-[44px] w-full sm:w-auto px-6 py-3 rounded-xl bg-[#A68B67] hover:bg-[#8E7657] disabled:opacity-50 text-white font-semibold text-xs shadow-md inline-flex items-center justify-center gap-2 transition-colors"
+                  >
+                    {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
+                    {loading
+                      ? isTiv
+                        ? tv.sendingBtn
+                        : 'Sending...'
+                      : isTiv
+                      ? tv.sendMsgBtn
+                      : 'Send Message'}
+                  </button>
+                  <span className="text-[11px] text-[#6B635B]">
+                    {isTiv
+                      ? tv.msgEmailRedirectHint
+                      : 'Logs to GGMI Secretariat & opens globalgospelmissionsinitiative@gmail.com'}
+                  </span>
+                </div>
               </form>
             )}
           </div>

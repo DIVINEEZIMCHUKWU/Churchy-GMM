@@ -36,17 +36,14 @@ export const FAQSection: React.FC<FAQSectionProps> = ({
     >
       <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8 sm:space-y-10">
         {/* Header */}
-        <div className="text-center space-y-2.5">
-          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#A68B67]">
-            {isTiv ? tv.faqEyebrow : 'Frequently Asked Questions'}
-          </p>
+        <div className="text-center space-y-2">
           <h2 className="text-2xl sm:text-4xl lg:text-[42px] font-extrabold text-[#2D2D2D] tracking-tight">
-            {isTiv ? tv.faqHeading : 'Got Questions? We Have Answers.'}
+            {isTiv ? tv.faqHeading : 'Frequently Asked Questions'}
           </h2>
           <p className="text-[#6B635B] text-sm sm:text-base">
             {isTiv
               ? tv.faqSub
-              : 'Find quick details regarding GGMI membership, conference registration, study classes, and donations.'}
+              : 'Answers about membership, conference study classes, and giving.'}
           </p>
         </div>
 

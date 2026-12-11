@@ -6,6 +6,7 @@ import { PhoneCall, Mail } from 'lucide-react';
 
 interface FooterProps {
   currentLanguage?: Language;
+  onNavigate: (section: string) => void;
   onOpenDonationModal: () => void;
   onOpenMemberModal: () => void;
   onOpenConferenceModal: () => void;
@@ -13,6 +14,7 @@ interface FooterProps {
 
 export const Footer: React.FC<FooterProps> = ({
   currentLanguage = 'English',
+  onNavigate,
   onOpenDonationModal,
   onOpenMemberModal,
   onOpenConferenceModal,
@@ -46,34 +48,67 @@ export const Footer: React.FC<FooterProps> = ({
             </h4>
             <ul className="space-y-2.5 text-[#DED4C7]">
               <li>
-                <a href="#about" className="hover:text-[#C8AD86] transition-colors">
+                <button
+                  type="button"
+                  onClick={() => onNavigate('hero')}
+                  className="hover:text-[#C8AD86] transition-colors text-left"
+                >
+                  {isTiv ? 'Ya (Home)' : 'Home'}
+                </button>
+              </li>
+              <li>
+                <button
+                  type="button"
+                  onClick={() => onNavigate('about')}
+                  className="hover:text-[#C8AD86] transition-colors text-left"
+                >
                   {isTiv ? tv.footerAboutLink : 'About GGMI'}
-                </a>
+                </button>
               </li>
               <li>
-                <a href="#devotionals" className="hover:text-[#C8AD86] transition-colors">
+                <button
+                  type="button"
+                  onClick={() => onNavigate('devotionals')}
+                  className="hover:text-[#C8AD86] transition-colors text-left"
+                >
                   {isTiv ? tv.footerDevotionalsLink : 'Daily Devotionals'}
-                </a>
+                </button>
               </li>
               <li>
-                <a href="#repository" className="hover:text-[#C8AD86] transition-colors">
+                <button
+                  type="button"
+                  onClick={() => onNavigate('repository')}
+                  className="hover:text-[#C8AD86] transition-colors text-left"
+                >
                   {isTiv ? tv.footerRepoLink : 'Gospel Repository'}
-                </a>
+                </button>
               </li>
               <li>
-                <a href="#reports" className="hover:text-[#C8AD86] transition-colors">
-                  {isTiv ? tv.footerReportsLink : 'Outreach Reports'}
-                </a>
+                <button
+                  type="button"
+                  onClick={() => onNavigate('gallery')}
+                  className="hover:text-[#C8AD86] transition-colors text-left"
+                >
+                  {isTiv ? tv.galleryHeading : 'Mission Gallery'}
+                </button>
               </li>
               <li>
-                <a href="#leadership" className="hover:text-[#C8AD86] transition-colors">
+                <button
+                  type="button"
+                  onClick={() => onNavigate('leadership')}
+                  className="hover:text-[#C8AD86] transition-colors text-left"
+                >
                   {isTiv ? tv.footerTrusteesLink : 'Board of Trustees'}
-                </a>
+                </button>
               </li>
               <li>
-                <a href="#events" className="hover:text-[#C8AD86] transition-colors">
-                  {isTiv ? tv.footerEventsLink : 'Virtual Events'}
-                </a>
+                <button
+                  type="button"
+                  onClick={() => onNavigate('contact')}
+                  className="hover:text-[#C8AD86] transition-colors text-left"
+                >
+                  {isTiv ? tv.contactHeading : 'Contact GGMI'}
+                </button>
               </li>
             </ul>
           </div>
@@ -112,12 +147,13 @@ export const Footer: React.FC<FooterProps> = ({
                 </button>
               </li>
               <li>
-                <a
-                  href="#faq"
-                  className="text-[#DED4C7] hover:text-white hover:underline font-medium inline-block transition-colors"
+                <button
+                  type="button"
+                  onClick={() => onNavigate('faq')}
+                  className="text-[#DED4C7] hover:text-white hover:underline font-medium inline-block text-left transition-colors"
                 >
                   {isTiv ? tv.footerFaqPortal : 'Frequently Asked Questions'}
-                </a>
+                </button>
               </li>
             </ul>
           </div>

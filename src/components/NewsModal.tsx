@@ -2,6 +2,7 @@ import React from 'react';
 import { NewsItem, Language } from '../types';
 import { X, AlertCircle, Radio } from 'lucide-react';
 import { SocialShareButtons } from './SocialShareButtons';
+import { resolveImageUrl } from '../lib/media';
 
 interface NewsModalProps {
   news: NewsItem | null;
@@ -73,7 +74,12 @@ export const NewsModal: React.FC<NewsModalProps> = ({
         <div className="p-6 space-y-5 overflow-y-auto flex-1">
           {news.imageUrl && (
             <div className="rounded-xl overflow-hidden border border-[#E6E2DE] bg-stone-100 aspect-video max-h-60">
-              <img src={news.imageUrl} alt={news.title} className="w-full h-full object-cover" />
+              <img
+                src={resolveImageUrl(news.imageUrl)}
+                alt={news.title}
+                referrerPolicy="no-referrer"
+                className="w-full h-full object-cover"
+              />
             </div>
           )}
 

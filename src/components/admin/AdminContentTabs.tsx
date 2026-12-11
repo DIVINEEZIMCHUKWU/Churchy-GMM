@@ -2,47 +2,36 @@ import React, { useState } from 'react';
 import {
   AppStateData,
   GospelMaterial,
-  OutreachReport,
   GalleryPhoto,
-  NewsItem,
   Devotional,
   LeaderProfile,
   Testimonial,
-  EventItem,
   FAQItem,
 } from '../../types';
 import { AdminTabType, ConfirmAction } from './adminTypes';
 import { FileUploader } from './FileUploader';
+import { resolveImageUrl, parseMediaSource } from '../../lib/media';
 import {
   saveMaterial,
   deleteMaterial,
-  saveOutreachReport,
-  deleteOutreachReport,
   saveGalleryPhoto,
   deleteGalleryPhoto,
-  saveNews,
-  deleteNews,
   saveDevotional,
   deleteDevotional,
   saveLeader,
   deleteLeader,
   saveTestimonial,
   deleteTestimonial,
-  saveEvent,
-  deleteEvent,
   saveFAQ,
   deleteFAQ,
 } from '../../lib/api';
 import {
   Volume2,
   FileText,
-  Users,
   Image as ImageIcon,
-  Radio,
   BookOpen,
   Award,
   Quote,
-  CalendarCheck,
   HelpCircle,
   Upload,
   Edit,
@@ -60,20 +49,14 @@ interface AdminContentTabsProps {
   requestConfirm: (action: ConfirmAction) => void;
   editingMaterial: Partial<GospelMaterial> | null;
   setEditingMaterial: (val: Partial<GospelMaterial> | null) => void;
-  editingOutreach: Partial<OutreachReport> | null;
-  setEditingOutreach: (val: Partial<OutreachReport> | null) => void;
   editingGallery: Partial<GalleryPhoto> | null;
   setEditingGallery: (val: Partial<GalleryPhoto> | null) => void;
-  editingNews: Partial<NewsItem> | null;
-  setEditingNews: (val: Partial<NewsItem> | null) => void;
   editingDevotional: Partial<Devotional> | null;
   setEditingDevotional: (val: Partial<Devotional> | null) => void;
   editingLeader: Partial<LeaderProfile> | null;
   setEditingLeader: (val: Partial<LeaderProfile> | null) => void;
   editingTestimonial: Partial<Testimonial> | null;
   setEditingTestimonial: (val: Partial<Testimonial> | null) => void;
-  editingEvent: Partial<EventItem> | null;
-  setEditingEvent: (val: Partial<EventItem> | null) => void;
   editingFAQ: Partial<FAQItem> | null;
   setEditingFAQ: (val: Partial<FAQItem> | null) => void;
 }
@@ -87,20 +70,14 @@ export const AdminContentTabs: React.FC<AdminContentTabsProps> = ({
   requestConfirm,
   editingMaterial,
   setEditingMaterial,
-  editingOutreach,
-  setEditingOutreach,
   editingGallery,
   setEditingGallery,
-  editingNews,
-  setEditingNews,
   editingDevotional,
   setEditingDevotional,
   editingLeader,
   setEditingLeader,
   editingTestimonial,
   setEditingTestimonial,
-  editingEvent,
-  setEditingEvent,
   editingFAQ,
   setEditingFAQ,
 }) => {
@@ -170,8 +147,8 @@ export const AdminContentTabs: React.FC<AdminContentTabsProps> = ({
                 });
                 setEditingMaterial(null);
                 showToast('success', 'Sermon / Video Message saved.');
-              } catch {
-                showToast('error', 'Failed to save sermon.');
+              } catch (err) {
+                showToast('error', err instanceof Error ? err.message : 'Failed to save sermon.');
               } finally {
                 setSaving(false);
               }
@@ -228,18 +205,23 @@ export const AdminContentTabs: React.FC<AdminContentTabsProps> = ({
 
             {editingMaterial?.category === 'Video Message' ? (
               <FileUploader
-                label="Video File / YouTube Link *"
+                label="Video File from Gallery or Google Drive Link *"
                 accept="video/*"
                 value={editingMaterial?.downloadUrl || ''}
-                onChange={(url) =>
-                  setEditingMaterial({ ...editingMaterial, downloadUrl: url, fileType: 'MP4' })
+                onChange={(url, _name, size) =>
+                  setEditingMaterial({
+                    ...editingMaterial,
+                    downloadUrl: url,
+                    fileType: 'MP4',
+                    fileSize: size || editingMaterial?.fileSize || 'Video Link',
+                  })
                 }
-                placeholder="Upload MP4 video or paste YouTube embed URL..."
+                placeholder="Paste Google Drive video link or upload directly from gallery..."
                 type="video"
               />
             ) : (
               <FileUploader
-                label="Audio Sermon MP3 File / URL *"
+                label="Audio File or Google Drive Link (recommended) *"
                 accept="audio/*"
                 value={editingMaterial?.downloadUrl || ''}
                 onChange={(url, _name, size) =>
@@ -247,10 +229,10 @@ export const AdminContentTabs: React.FC<AdminContentTabsProps> = ({
                     ...editingMaterial,
                     downloadUrl: url,
                     fileType: 'MP3',
-                    fileSize: size || editingMaterial?.fileSize || '12 MB',
+                    fileSize: size || editingMaterial?.fileSize || 'Audio Link',
                   })
                 }
-                placeholder="Upload MP3 sermon audio file or enter direct audio URL..."
+                placeholder="Paste Google Drive share link (recommended) or upload MP3..."
                 type="audio"
               />
             )}
@@ -294,73 +276,79 @@ export const AdminContentTabs: React.FC<AdminContentTabsProps> = ({
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {sermons.map((mat) => (
-              <div
-                key={mat.id}
-                className="bg-[#F8F5F2] p-4 rounded-xl border border-[#E6E2DE] space-y-3"
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <div className="text-[11px] font-semibold text-[#5A5A40]">
-                      {mat.category} · {mat.language}
+            {sermons.map((mat) => {
+              const media = parseMediaSource(mat.downloadUrl, mat.category);
+              return (
+                <div
+                  key={mat.id}
+                  className="bg-[#F8F5F2] p-4 rounded-xl border border-[#E6E2DE] space-y-3"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="text-[11px] font-semibold text-[#5A5A40]">
+                        {mat.category} · {mat.language}
+                      </div>
+                      <h5 className="font-bold text-[#2D2D2D] text-sm mt-0.5">{mat.title}</h5>
+                      <div className="text-xs text-[#6B635B]">Preacher: {mat.author}</div>
                     </div>
-                    <h5 className="font-bold text-[#2D2D2D] text-sm mt-0.5">{mat.title}</h5>
-                    <div className="text-xs text-[#6B635B]">Preacher: {mat.author}</div>
-                  </div>
 
-                  <div className="flex items-center gap-1 shrink-0">
-                    <button
-                      type="button"
-                      onClick={() => setEditingMaterial(mat)}
-                      className="min-h-[36px] min-w-[36px] p-1.5 rounded-lg bg-white text-[#5A5A40] hover:bg-[#F1ECE7] border border-[#E6E2DE] flex items-center justify-center"
-                      aria-label={`Edit ${mat.title}`}
-                    >
-                      <Edit className="w-3.5 h-3.5" />
-                    </button>
-                    {hasPermission('delete') && (
+                    <div className="flex items-center gap-1 shrink-0">
                       <button
                         type="button"
-                        onClick={() =>
-                          requestConfirm({
-                            title: 'Delete Sermon',
-                            message: `Remove '${mat.title}' from the repository?`,
-                            confirmLabel: 'Delete Sermon',
-                            onConfirm: async () => {
-                              await deleteMaterial(mat.id);
-                              onStateUpdated({
-                                ...appState,
-                                materials: appState.materials.filter((m) => m.id !== mat.id),
-                              });
-                              showToast('info', 'Sermon deleted.');
-                            },
-                          })
-                        }
-                        className="min-h-[36px] min-w-[36px] p-1.5 rounded-lg bg-red-50 text-red-700 hover:bg-red-100 border border-red-200 flex items-center justify-center"
-                        aria-label={`Delete ${mat.title}`}
+                        onClick={() => setEditingMaterial(mat)}
+                        className="min-h-[36px] min-w-[36px] p-1.5 rounded-lg bg-white text-[#5A5A40] hover:bg-[#F1ECE7] border border-[#E6E2DE] flex items-center justify-center"
+                        aria-label={`Edit ${mat.title}`}
                       >
-                        <Trash2 className="w-3.5 h-3.5" />
+                        <Edit className="w-3.5 h-3.5" />
                       </button>
-                    )}
+                      {hasPermission('delete') && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            requestConfirm({
+                              title: 'Delete Sermon',
+                              message: `Remove '${mat.title}' from the repository?`,
+                              confirmLabel: 'Delete Sermon',
+                              onConfirm: async () => {
+                                await deleteMaterial(mat.id);
+                                onStateUpdated({
+                                  ...appState,
+                                  materials: appState.materials.filter((m) => m.id !== mat.id),
+                                });
+                                showToast('info', 'Sermon deleted.');
+                              },
+                            })
+                          }
+                          className="min-h-[36px] min-w-[36px] p-1.5 rounded-lg bg-red-50 text-red-700 hover:bg-red-100 border border-red-200 flex items-center justify-center"
+                          aria-label={`Delete ${mat.title}`}
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </div>
                   </div>
-                </div>
 
-                {mat.category === 'Audio Sermon' && mat.downloadUrl && (
-                  <audio controls src={mat.downloadUrl} className="w-full h-8 accent-[#5A5A40]" />
-                )}
-                {mat.category === 'Video Message' &&
-                  mat.downloadUrl &&
-                  (mat.downloadUrl.includes('youtube') ? (
-                    <iframe
-                      src={mat.downloadUrl.replace('watch?v=', 'embed/')}
-                      className="w-full aspect-video rounded-xl"
-                      title={mat.title}
-                    />
-                  ) : (
-                    <video controls src={mat.downloadUrl} className="w-full max-h-40 rounded-xl" />
-                  ))}
-                <p className="text-xs text-[#6B635B] line-clamp-2">{mat.description}</p>
-              </div>
-            ))}
+                  {media.isPlayable && media.embedUrl && (
+                    <div className="aspect-video w-full rounded-xl overflow-hidden bg-black border border-[#E6E2DE]">
+                      <iframe
+                        src={media.embedUrl}
+                        allow="autoplay; fullscreen"
+                        allowFullScreen
+                        className="w-full h-full border-0"
+                        title={mat.title}
+                      />
+                    </div>
+                  )}
+                  {media.isPlayable && !media.embedUrl && media.kind === 'audio' && (
+                    <audio controls src={media.playableUrl} className="w-full h-8 accent-[#5A5A40]" />
+                  )}
+                  {media.isPlayable && !media.embedUrl && media.kind === 'video' && (
+                    <video controls src={media.playableUrl} className="w-full max-h-40 rounded-xl bg-black" />
+                  )}
+                  <p className="text-xs text-[#6B635B] line-clamp-2">{mat.description}</p>
+                </div>
+              );
+            })}
           </div>
         </div>
       </div>
@@ -418,8 +406,8 @@ export const AdminContentTabs: React.FC<AdminContentTabsProps> = ({
                 });
                 setEditingMaterial(null);
                 showToast('success', 'Gospel literature saved.');
-              } catch {
-                showToast('error', 'Failed to save literature.');
+              } catch (err) {
+                showToast('error', err instanceof Error ? err.message : 'Failed to save literature.');
               } finally {
                 setSaving(false);
               }
@@ -564,11 +552,11 @@ export const AdminContentTabs: React.FC<AdminContentTabsProps> = ({
                     <span className="text-[11px] font-semibold text-[#5A5A40]">
                       {lit.category} · {lit.language}
                     </span>
-                    <div className="flex items-center gap-1 shrink-0">
+                    <div className="flex items-center gap-1.5 shrink-0">
                       <button
                         type="button"
                         onClick={() => setEditingMaterial(lit)}
-                        className="p-1.5 rounded-lg bg-white text-[#5A5A40] border border-[#E6E2DE]"
+                        className="min-h-[38px] min-w-[38px] p-2 rounded-lg bg-white text-[#5A5A40] border border-[#E6E2DE] flex items-center justify-center"
                         aria-label={`Edit ${lit.title}`}
                       >
                         <Edit className="w-3.5 h-3.5" />
@@ -591,7 +579,7 @@ export const AdminContentTabs: React.FC<AdminContentTabsProps> = ({
                               },
                             })
                           }
-                          className="p-1.5 rounded-lg bg-red-50 text-red-700 border border-red-200"
+                          className="min-h-[38px] min-w-[38px] p-2 rounded-lg bg-red-50 text-red-700 border border-red-200 flex items-center justify-center"
                           aria-label={`Delete ${lit.title}`}
                         >
                           <Trash2 className="w-3.5 h-3.5" />
@@ -617,271 +605,6 @@ export const AdminContentTabs: React.FC<AdminContentTabsProps> = ({
     );
   }
 
-  // --- OUTREACH REPORTS ---
-  if (activeTab === 'outreach') {
-    return (
-      <div className="space-y-6">
-        <div className="bg-[#F8F5F2] p-4 sm:p-6 rounded-xl border border-[#E6E2DE] space-y-4">
-          <div className="flex items-center justify-between gap-2">
-            <h4 className="font-sans font-bold text-[#2D2D2D] text-sm sm:text-base flex items-center gap-2">
-              <Users className="w-4 h-4 text-[#A68B67]" />
-              <span>
-                {editingOutreach?.id
-                  ? 'Edit Outreach Report'
-                  : 'Upload Outreach Report & Impact Statistics'}
-              </span>
-            </h4>
-            {editingOutreach && (
-              <button
-                type="button"
-                onClick={() => setEditingOutreach(null)}
-                className="text-xs text-[#5A5A40] underline font-semibold"
-              >
-                Clear Form
-              </button>
-            )}
-          </div>
-
-          <form
-            onSubmit={async (e) => {
-              e.preventDefault();
-              if (!editingOutreach?.title?.trim() || !editingOutreach?.location?.trim()) return;
-              setSaving(true);
-              try {
-                const saved = await saveOutreachReport({
-                  ...editingOutreach,
-                  soulsReached: Number(editingOutreach.soulsReached || 0),
-                  conversions: Number(editingOutreach.conversions || 0),
-                  medicalSupportProvided: Number(editingOutreach.medicalSupportProvided || 0),
-                  biblesDistributed: Number(editingOutreach.biblesDistributed || 0),
-                  baptisms: Number(editingOutreach.baptisms || 0),
-                  fieldTestimonials: editingOutreach.fieldTestimonials || [],
-                  galleryImages: editingOutreach.galleryImages || [],
-                });
-                onStateUpdated({
-                  ...appState,
-                  outreachReports: [
-                    saved,
-                    ...appState.outreachReports.filter((r) => r.id !== saved.id),
-                  ],
-                });
-                setEditingOutreach(null);
-                showToast('success', 'Outreach Report saved.');
-              } catch {
-                showToast('error', 'Failed to save outreach report.');
-              } finally {
-                setSaving(false);
-              }
-            }}
-            className="space-y-3 text-xs"
-          >
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <input
-                type="text"
-                required
-                placeholder="Outreach Title *"
-                value={editingOutreach?.title || ''}
-                onChange={(e) => setEditingOutreach({ ...editingOutreach, title: e.target.value })}
-                className="min-h-[40px] bg-white border border-[#E6E2DE] rounded-xl px-3 py-2 text-[#2D2D2D]"
-              />
-              <input
-                type="text"
-                required
-                placeholder="Location / Zone *"
-                value={editingOutreach?.location || ''}
-                onChange={(e) =>
-                  setEditingOutreach({ ...editingOutreach, location: e.target.value })
-                }
-                className="min-h-[40px] bg-white border border-[#E6E2DE] rounded-xl px-3 py-2 text-[#2D2D2D]"
-              />
-              <input
-                type="text"
-                placeholder="Period (e.g. June 2026)"
-                value={editingOutreach?.period || ''}
-                onChange={(e) => setEditingOutreach({ ...editingOutreach, period: e.target.value })}
-                className="min-h-[40px] bg-white border border-[#E6E2DE] rounded-xl px-3 py-2 text-[#2D2D2D]"
-              />
-            </div>
-
-            <div className="bg-white p-3.5 rounded-xl border border-[#E6E2DE] space-y-2">
-              <div className="text-[11px] font-bold text-[#A68B67]">Impact Statistics Breakdown</div>
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                <div>
-                  <label className="block text-[11px] text-[#6B635B] mb-1">Souls Reached</label>
-                  <input
-                    type="number"
-                    placeholder="0"
-                    value={editingOutreach?.soulsReached ?? ''}
-                    onChange={(e) =>
-                      setEditingOutreach({
-                        ...editingOutreach,
-                        soulsReached: Number(e.target.value),
-                      })
-                    }
-                    className="w-full min-h-[38px] bg-[#F8F5F2] border border-[#E6E2DE] rounded-lg px-2.5 py-1.5 text-xs font-bold tabular-nums"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[11px] text-[#6B635B] mb-1">Conversions</label>
-                  <input
-                    type="number"
-                    placeholder="0"
-                    value={editingOutreach?.conversions ?? ''}
-                    onChange={(e) =>
-                      setEditingOutreach({
-                        ...editingOutreach,
-                        conversions: Number(e.target.value),
-                      })
-                    }
-                    className="w-full min-h-[38px] bg-[#F8F5F2] border border-[#E6E2DE] rounded-lg px-2.5 py-1.5 text-xs font-bold tabular-nums"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[11px] text-[#6B635B] mb-1">Medical Care</label>
-                  <input
-                    type="number"
-                    placeholder="0"
-                    value={editingOutreach?.medicalSupportProvided ?? ''}
-                    onChange={(e) =>
-                      setEditingOutreach({
-                        ...editingOutreach,
-                        medicalSupportProvided: Number(e.target.value),
-                      })
-                    }
-                    className="w-full min-h-[38px] bg-[#F8F5F2] border border-[#E6E2DE] rounded-lg px-2.5 py-1.5 text-xs font-bold tabular-nums"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[11px] text-[#6B635B] mb-1">Bibles Given</label>
-                  <input
-                    type="number"
-                    placeholder="0"
-                    value={editingOutreach?.biblesDistributed ?? ''}
-                    onChange={(e) =>
-                      setEditingOutreach({
-                        ...editingOutreach,
-                        biblesDistributed: Number(e.target.value),
-                      })
-                    }
-                    className="w-full min-h-[38px] bg-[#F8F5F2] border border-[#E6E2DE] rounded-lg px-2.5 py-1.5 text-xs font-bold tabular-nums"
-                  />
-                </div>
-              </div>
-            </div>
-
-            <FileUploader
-              label="Primary Outreach Photo / Banner"
-              accept="image/*"
-              value={editingOutreach?.galleryImages?.[0] || ''}
-              onChange={(url) =>
-                setEditingOutreach({
-                  ...editingOutreach,
-                  galleryImages: url ? [url, ...(editingOutreach?.galleryImages?.slice(1) || [])] : [],
-                })
-              }
-              placeholder="Upload outreach field photo..."
-              type="image"
-            />
-
-            <textarea
-              rows={3}
-              required
-              placeholder="Outreach summary and field report details *"
-              value={editingOutreach?.summary || ''}
-              onChange={(e) => setEditingOutreach({ ...editingOutreach, summary: e.target.value })}
-              className="w-full bg-white border border-[#E6E2DE] rounded-xl p-3 text-[#2D2D2D]"
-            />
-
-            <button
-              type="submit"
-              disabled={saving}
-              className="min-h-[42px] px-5 py-2.5 rounded-xl bg-[#5A5A40] hover:bg-[#484833] disabled:opacity-50 font-bold text-white text-xs flex items-center gap-2"
-            >
-              <Upload className="w-4 h-4 text-[#A68B67]" />
-              <span>{saving ? 'Saving...' : 'Save Outreach Report'}</span>
-            </button>
-          </form>
-        </div>
-
-        <div className="space-y-4">
-          {appState.outreachReports.map((rep) => (
-            <div
-              key={rep.id}
-              className="bg-[#F8F5F2] p-4 sm:p-5 rounded-xl border border-[#E6E2DE] space-y-3"
-            >
-              <div className="flex justify-between items-start gap-3">
-                <div>
-                  <h5 className="font-bold text-[#2D2D2D] text-sm sm:text-base">{rep.title}</h5>
-                  <div className="text-xs text-[#6B635B]">
-                    {rep.location} · {rep.period}
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-1.5 shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => setEditingOutreach(rep)}
-                    className="p-2 rounded-lg bg-white text-[#5A5A40] border border-[#E6E2DE]"
-                    aria-label={`Edit ${rep.title}`}
-                  >
-                    <Edit className="w-3.5 h-3.5" />
-                  </button>
-                  {hasPermission('delete') && (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        requestConfirm({
-                          title: 'Delete Outreach Report',
-                          message: `Delete report '${rep.title}'?`,
-                          confirmLabel: 'Delete Report',
-                          onConfirm: async () => {
-                            await deleteOutreachReport(rep.id);
-                            onStateUpdated({
-                              ...appState,
-                              outreachReports: appState.outreachReports.filter((r) => r.id !== rep.id),
-                            });
-                            showToast('info', 'Outreach report deleted.');
-                          },
-                        })
-                      }
-                      className="p-2 rounded-lg bg-red-50 text-red-700 border border-red-200"
-                      aria-label={`Delete ${rep.title}`}
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
-                  )}
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 bg-white p-3 rounded-xl border border-[#E6E2DE] text-center tabular-nums">
-                <div>
-                  <div className="text-sm font-bold text-[#5A5A40]">{rep.soulsReached}</div>
-                  <div className="text-[10px] text-[#6B635B]">Souls Reached</div>
-                </div>
-                <div>
-                  <div className="text-sm font-bold text-[#5A5A40]">{rep.conversions}</div>
-                  <div className="text-[10px] text-[#6B635B]">Conversions</div>
-                </div>
-                <div>
-                  <div className="text-sm font-bold text-[#5A5A40]">
-                    {rep.medicalSupportProvided}
-                  </div>
-                  <div className="text-[10px] text-[#6B635B]">Medical Patients</div>
-                </div>
-                <div>
-                  <div className="text-sm font-bold text-[#5A5A40]">{rep.biblesDistributed}</div>
-                  <div className="text-[10px] text-[#6B635B]">Bibles Given</div>
-                </div>
-              </div>
-
-              <p className="text-xs text-[#6B635B]">{rep.summary}</p>
-            </div>
-          ))}
-        </div>
-      </div>
-    );
-  }
-
   // --- PHOTO GALLERY ---
   if (activeTab === 'gallery') {
     const photos = galleryPhotos.filter(
@@ -894,7 +617,7 @@ export const AdminContentTabs: React.FC<AdminContentTabsProps> = ({
           <div className="flex items-center justify-between gap-2">
             <h4 className="font-sans font-bold text-[#2D2D2D] text-sm sm:text-base flex items-center gap-2">
               <ImageIcon className="w-4 h-4 text-[#A68B67]" />
-              <span>Upload Photo to Gallery</span>
+              <span>{editingGallery?.id ? 'Edit Gallery Photo' : 'Upload Photo to Gallery'}</span>
             </h4>
             {editingGallery && (
               <button
@@ -926,8 +649,11 @@ export const AdminContentTabs: React.FC<AdminContentTabsProps> = ({
                 });
                 setEditingGallery(null);
                 showToast('success', 'Gallery photo saved.');
-              } catch {
-                showToast('error', 'Failed to upload gallery photo.');
+              } catch (err) {
+                showToast(
+                  'error',
+                  err instanceof Error ? err.message : 'Failed to upload gallery photo.'
+                );
               } finally {
                 setSaving(false);
               }
@@ -960,11 +686,11 @@ export const AdminContentTabs: React.FC<AdminContentTabsProps> = ({
             </div>
 
             <FileUploader
-              label="Photo File Upload *"
+              label="Photo Upload or ImgBB URL Link *"
               accept="image/*"
               value={editingGallery?.imageUrl || ''}
               onChange={(url) => setEditingGallery({ ...editingGallery, imageUrl: url })}
-              placeholder="Upload photo file or paste image URL..."
+              placeholder="Upload image file or paste ImgBB URL (https://i.ibb.co/...)"
               type="image"
             />
 
@@ -982,7 +708,13 @@ export const AdminContentTabs: React.FC<AdminContentTabsProps> = ({
               className="min-h-[42px] px-5 py-2.5 rounded-xl bg-[#5A5A40] hover:bg-[#484833] disabled:opacity-50 font-bold text-white text-xs flex items-center gap-2"
             >
               <Upload className="w-4 h-4 text-[#A68B67]" />
-              <span>{saving ? 'Saving...' : 'Upload Photo to Gallery'}</span>
+              <span>
+                {saving
+                  ? 'Saving...'
+                  : editingGallery?.id
+                  ? 'Save Photo Changes'
+                  : 'Upload Photo to Gallery'}
+              </span>
             </button>
           </form>
         </div>
@@ -1007,43 +739,53 @@ export const AdminContentTabs: React.FC<AdminContentTabsProps> = ({
             </select>
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3 sm:gap-4">
+          <div className="grid grid-cols-1 min-[380px]:grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3 sm:gap-4">
             {photos.map((photo) => (
               <div
                 key={photo.id}
-                className="bg-[#F8F5F2] rounded-xl border border-[#E6E2DE] overflow-hidden p-2 space-y-2"
+                className="bg-[#F8F5F2] rounded-xl border border-[#E6E2DE] overflow-hidden p-2 space-y-2 min-w-0"
               >
                 <div className="aspect-square rounded-lg overflow-hidden bg-stone-200 relative">
                   <img
-                    src={photo.imageUrl}
+                    src={resolveImageUrl(photo.imageUrl)}
                     alt={photo.title}
                     className="w-full h-full object-cover"
                     referrerPolicy="no-referrer"
                   />
-                  {hasPermission('delete') && (
+                  <div className="absolute top-1.5 right-1.5 flex items-center gap-1">
                     <button
                       type="button"
-                      onClick={() =>
-                        requestConfirm({
-                          title: 'Delete Photo',
-                          message: `Delete photo '${photo.title}'?`,
-                          confirmLabel: 'Delete Photo',
-                          onConfirm: async () => {
-                            await deleteGalleryPhoto(photo.id);
-                            onStateUpdated({
-                              ...appState,
-                              galleryPhotos: galleryPhotos.filter((g) => g.id !== photo.id),
-                            });
-                            showToast('info', 'Photo deleted.');
-                          },
-                        })
-                      }
-                      aria-label={`Delete ${photo.title}`}
-                      className="absolute top-1.5 right-1.5 p-1.5 bg-red-600/90 hover:bg-red-700 text-white rounded-full"
+                      onClick={() => setEditingGallery(photo)}
+                      aria-label={`Edit ${photo.title}`}
+                      className="min-h-[34px] min-w-[34px] p-1.5 bg-white/95 hover:bg-white text-[#5A5A40] rounded-full shadow-xs flex items-center justify-center"
                     >
-                      <Trash2 className="w-3 h-3" />
+                      <Edit className="w-3.5 h-3.5" />
                     </button>
-                  )}
+                    {hasPermission('delete') && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          requestConfirm({
+                            title: 'Delete Photo',
+                            message: `Delete photo '${photo.title}'?`,
+                            confirmLabel: 'Delete Photo',
+                            onConfirm: async () => {
+                              await deleteGalleryPhoto(photo.id);
+                              onStateUpdated({
+                                ...appState,
+                                galleryPhotos: galleryPhotos.filter((g) => g.id !== photo.id),
+                              });
+                              showToast('info', 'Photo deleted.');
+                            },
+                          })
+                        }
+                        aria-label={`Delete ${photo.title}`}
+                        className="min-h-[34px] min-w-[34px] p-1.5 bg-red-600/90 hover:bg-red-700 text-white rounded-full flex items-center justify-center"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
                 </div>
                 <div className="px-1">
                   <div className="text-[11px] font-semibold text-[#A68B67]">{photo.category}</div>
@@ -1052,216 +794,6 @@ export const AdminContentTabs: React.FC<AdminContentTabsProps> = ({
               </div>
             ))}
           </div>
-        </div>
-      </div>
-    );
-  }
-
-  // --- LATEST NEWS & TICKERS ---
-  if (activeTab === 'news') {
-    return (
-      <div className="space-y-6">
-        <div className="bg-[#F8F5F2] p-4 sm:p-6 rounded-xl border border-[#E6E2DE] space-y-4">
-          <div className="flex items-center justify-between gap-2">
-            <h4 className="font-sans font-bold text-[#2D2D2D] text-sm sm:text-base flex items-center gap-2">
-              <Radio className="w-4 h-4 text-[#A68B67]" />
-              <span>Post News Item or Urgent Ticker Alert</span>
-            </h4>
-            {editingNews && (
-              <button
-                type="button"
-                onClick={() => setEditingNews(null)}
-                className="text-xs text-[#5A5A40] underline font-semibold"
-              >
-                Clear Form
-              </button>
-            )}
-          </div>
-
-          <form
-            onSubmit={async (e) => {
-              e.preventDefault();
-              if (!editingNews?.title?.trim() || !editingNews?.snippet?.trim()) return;
-              setSaving(true);
-              try {
-                const saved = await saveNews({
-                  ...editingNews,
-                  category: editingNews.category || 'General',
-                });
-                onStateUpdated({
-                  ...appState,
-                  newsItems: [saved, ...appState.newsItems.filter((n) => n.id !== saved.id)],
-                });
-                setEditingNews(null);
-                showToast('success', 'News item published.');
-              } catch {
-                showToast('error', 'Failed to save news item.');
-              } finally {
-                setSaving(false);
-              }
-            }}
-            className="space-y-3 text-xs"
-          >
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <input
-                type="text"
-                required
-                placeholder="English News Title *"
-                value={editingNews?.title || ''}
-                onChange={(e) => setEditingNews({ ...editingNews, title: e.target.value })}
-                className="min-h-[40px] bg-white border border-[#E6E2DE] rounded-xl px-3 py-2 text-[#2D2D2D]"
-              />
-              <input
-                type="text"
-                placeholder="Tiv News Title (Optional)"
-                value={editingNews?.tivTitle || ''}
-                onChange={(e) => setEditingNews({ ...editingNews, tivTitle: e.target.value })}
-                className="min-h-[40px] bg-white border border-[#E6E2DE] rounded-xl px-3 py-2 text-[#2D2D2D]"
-              />
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-center">
-              <div>
-                <label className="block text-[#6B635B] font-bold mb-1">Category</label>
-                <select
-                  value={editingNews?.category || 'General'}
-                  onChange={(e) =>
-                    setEditingNews({ ...editingNews, category: e.target.value as any })
-                  }
-                  className="w-full min-h-[40px] bg-white border border-[#E6E2DE] rounded-xl px-3 py-2 text-[#2D2D2D]"
-                >
-                  <option value="Outreach">Outreach</option>
-                  <option value="Conference">Conference</option>
-                  <option value="General">General News</option>
-                  <option value="Urgent Prayer">Urgent Prayer</option>
-                </select>
-              </div>
-
-              <label className="flex items-center gap-2 cursor-pointer sm:pt-5 min-h-[40px]">
-                <input
-                  type="checkbox"
-                  checked={editingNews?.isTicker || false}
-                  onChange={(e) => setEditingNews({ ...editingNews, isTicker: e.target.checked })}
-                  className="w-4 h-4 accent-[#5A5A40]"
-                />
-                <span className="font-bold text-[#2D2D2D]">
-                  Display on Top Announcement Ticker
-                </span>
-              </label>
-            </div>
-
-            <textarea
-              rows={2}
-              required
-              placeholder="Short Snippet / Headline *"
-              value={editingNews?.snippet || ''}
-              onChange={(e) => setEditingNews({ ...editingNews, snippet: e.target.value })}
-              className="w-full bg-white border border-[#E6E2DE] rounded-xl p-3 text-[#2D2D2D]"
-            />
-
-            <textarea
-              rows={3}
-              placeholder="Full Article Content..."
-              value={editingNews?.content || ''}
-              onChange={(e) => setEditingNews({ ...editingNews, content: e.target.value })}
-              className="w-full bg-white border border-[#E6E2DE] rounded-xl p-3 text-[#2D2D2D]"
-            />
-
-            <FileUploader
-              label="Featured News Photo (Optional)"
-              accept="image/*"
-              value={editingNews?.imageUrl || ''}
-              onChange={(url) => setEditingNews({ ...editingNews, imageUrl: url })}
-              placeholder="Upload image photo or URL..."
-              type="image"
-            />
-
-            <button
-              type="submit"
-              disabled={saving}
-              className="min-h-[42px] px-5 py-2.5 rounded-xl bg-[#5A5A40] hover:bg-[#484833] disabled:opacity-50 font-bold text-white text-xs flex items-center gap-2"
-            >
-              <Upload className="w-4 h-4 text-[#A68B67]" />
-              <span>{saving ? 'Saving...' : 'Save News / Ticker Item'}</span>
-            </button>
-          </form>
-        </div>
-
-        <div className="space-y-3">
-          {appState.newsItems.map((news) => (
-            <div
-              key={news.id}
-              className="bg-[#F8F5F2] p-4 rounded-xl border border-[#E6E2DE] flex flex-col sm:flex-row sm:items-start justify-between gap-3"
-            >
-              <div className="space-y-1 min-w-0">
-                <div className="flex flex-wrap items-center gap-2 text-[11px] text-[#6B635B]">
-                  <span className="font-bold text-[#5A5A40]">{news.category}</span>
-                  <span aria-hidden="true">·</span>
-                  <span className="font-sans tabular-nums">{news.date}</span>
-                  {news.isTicker && (
-                    <>
-                      <span aria-hidden="true">·</span>
-                      <span className="font-bold text-amber-700">Ticker Active</span>
-                    </>
-                  )}
-                </div>
-                <h5 className="font-bold text-[#2D2D2D] text-sm">{news.title}</h5>
-                <p className="text-xs text-[#6B635B]">{news.snippet}</p>
-              </div>
-
-              <div className="flex items-center gap-1.5 shrink-0">
-                <button
-                  type="button"
-                  onClick={async () => {
-                    const updated = await saveNews({ ...news, isTicker: !news.isTicker });
-                    onStateUpdated({
-                      ...appState,
-                      newsItems: appState.newsItems.map((n) => (n.id === updated.id ? updated : n)),
-                    });
-                    showToast(
-                      'info',
-                      updated.isTicker ? 'Pinned to top news ticker.' : 'Removed from top ticker.'
-                    );
-                  }}
-                  className="min-h-[36px] px-2.5 py-1 rounded-lg bg-white border border-[#E6E2DE] text-[11px] font-semibold text-[#5A5A40] hover:bg-[#F1ECE7]"
-                >
-                  {news.isTicker ? 'Hide Ticker' : 'Show on Ticker'}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setEditingNews(news)}
-                  className="p-2 rounded-lg bg-white border border-[#E6E2DE]"
-                  aria-label={`Edit ${news.title}`}
-                >
-                  <Edit className="w-3.5 h-3.5" />
-                </button>
-                {hasPermission('delete') && (
-                  <button
-                    type="button"
-                    onClick={() =>
-                      requestConfirm({
-                        title: 'Delete News Item',
-                        message: `Delete news item '${news.title}'?`,
-                        confirmLabel: 'Delete',
-                        onConfirm: async () => {
-                          await deleteNews(news.id);
-                          onStateUpdated({
-                            ...appState,
-                            newsItems: appState.newsItems.filter((n) => n.id !== news.id),
-                          });
-                          showToast('info', 'News item deleted.');
-                        },
-                      })
-                    }
-                    className="p-2 rounded-lg bg-red-50 text-red-700 border border-red-200"
-                    aria-label={`Delete ${news.title}`}
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                  </button>
-                )}
-              </div>
-            </div>
-          ))}
         </div>
       </div>
     );
@@ -1314,8 +846,8 @@ export const AdminContentTabs: React.FC<AdminContentTabsProps> = ({
                 });
                 setEditingDevotional(null);
                 showToast('success', 'Daily devotional saved.');
-              } catch {
-                showToast('error', 'Failed to save devotional.');
+              } catch (err) {
+                showToast('error', err instanceof Error ? err.message : 'Failed to save devotional.');
               } finally {
                 setSaving(false);
               }
@@ -1352,7 +884,7 @@ export const AdminContentTabs: React.FC<AdminContentTabsProps> = ({
                 onChange={(e) =>
                   setEditingDevotional({ ...editingDevotional, scriptureRef: e.target.value })
                 }
-                className="min-h-[40px] bg-white border border-[#E6E2DE] rounded-xl px-3 py-2 text-[#2D2D2D]"
+                className="w-full min-w-0 min-h-[40px] bg-white border border-[#E6E2DE] rounded-xl px-3 py-2 text-[#2D2D2D]"
               />
               <input
                 type="text"
@@ -1361,7 +893,7 @@ export const AdminContentTabs: React.FC<AdminContentTabsProps> = ({
                 onChange={(e) =>
                   setEditingDevotional({ ...editingDevotional, theme: e.target.value })
                 }
-                className="min-h-[40px] bg-white border border-[#E6E2DE] rounded-xl px-3 py-2 text-[#2D2D2D]"
+                className="w-full min-w-0 min-h-[40px] bg-white border border-[#E6E2DE] rounded-xl px-3 py-2 text-[#2D2D2D]"
               />
               <input
                 type="date"
@@ -1369,7 +901,7 @@ export const AdminContentTabs: React.FC<AdminContentTabsProps> = ({
                 onChange={(e) =>
                   setEditingDevotional({ ...editingDevotional, date: e.target.value })
                 }
-                className="min-h-[40px] bg-white border border-[#E6E2DE] rounded-xl px-3 py-2 text-[#2D2D2D]"
+                className="w-full max-w-full min-w-0 min-h-[40px] bg-white border border-[#E6E2DE] rounded-xl px-3 py-2 text-[#2D2D2D]"
               />
             </div>
 
@@ -1500,7 +1032,7 @@ export const AdminContentTabs: React.FC<AdminContentTabsProps> = ({
                 <button
                   type="button"
                   onClick={() => setEditingDevotional(dev)}
-                  className="p-2 rounded-lg bg-white border border-[#E6E2DE]"
+                  className="min-h-[38px] min-w-[38px] p-2 rounded-lg bg-white border border-[#E6E2DE] flex items-center justify-center"
                   aria-label={`Edit ${dev.title}`}
                 >
                   <Edit className="w-3.5 h-3.5" />
@@ -1523,7 +1055,7 @@ export const AdminContentTabs: React.FC<AdminContentTabsProps> = ({
                         },
                       })
                     }
-                    className="p-2 rounded-lg bg-red-50 text-red-700 border border-red-200"
+                    className="min-h-[38px] min-w-[38px] p-2 rounded-lg bg-red-50 text-red-700 border border-red-200 flex items-center justify-center"
                     aria-label={`Delete ${dev.title}`}
                   >
                     <Trash2 className="w-3.5 h-3.5" />
@@ -1592,8 +1124,8 @@ export const AdminContentTabs: React.FC<AdminContentTabsProps> = ({
                 });
                 setEditingTestimonial(null);
                 showToast('success', 'Testimonial saved.');
-              } catch {
-                showToast('error', 'Failed to save testimonial.');
+              } catch (err) {
+                showToast('error', err instanceof Error ? err.message : 'Failed to save testimonial.');
               } finally {
                 setSaving(false);
               }
@@ -1660,12 +1192,13 @@ export const AdminContentTabs: React.FC<AdminContentTabsProps> = ({
             />
 
             <FileUploader
-              label="Portrait / Story Photo (Optional)"
+              label="Portrait / Story Photo or ImgBB URL (Optional)"
               accept="image/*"
               value={editingTestimonial.imageUrl || ''}
               onChange={(url) =>
                 setEditingTestimonial({ ...editingTestimonial, imageUrl: url })
               }
+              placeholder="Upload photo or paste ImgBB URL (https://i.ibb.co/...)"
               type="image"
             />
 
@@ -1710,7 +1243,7 @@ export const AdminContentTabs: React.FC<AdminContentTabsProps> = ({
                 <div className="flex items-center gap-3">
                   {item.imageUrl ? (
                     <img
-                      src={item.imageUrl}
+                      src={resolveImageUrl(item.imageUrl)}
                       alt={item.name}
                       className="w-12 h-12 rounded-full object-cover object-top border border-[#E6E2DE] shrink-0"
                       referrerPolicy="no-referrer"
@@ -1842,8 +1375,11 @@ export const AdminContentTabs: React.FC<AdminContentTabsProps> = ({
                   onStateUpdated({ ...appState, leaders: updated });
                   setEditingLeader(null);
                   showToast('success', 'Leadership profile saved.');
-                } catch {
-                  showToast('error', 'Failed to save leadership profile.');
+                } catch (err) {
+                  showToast(
+                    'error',
+                    err instanceof Error ? err.message : 'Failed to save leadership profile.'
+                  );
                 } finally {
                   setSaving(false);
                 }
@@ -1892,10 +1428,11 @@ export const AdminContentTabs: React.FC<AdminContentTabsProps> = ({
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <FileUploader
-                  label="Leader Profile Photo"
+                  label="Leader Profile Photo or ImgBB URL"
                   accept="image/*"
                   value={editingLeader.imageUrl}
                   onChange={(url) => setEditingLeader({ ...editingLeader, imageUrl: url })}
+                  placeholder="Upload photo or paste ImgBB URL (https://i.ibb.co/...)"
                   type="image"
                 />
                 <div>
@@ -1949,7 +1486,7 @@ export const AdminContentTabs: React.FC<AdminContentTabsProps> = ({
                 <div className="flex items-center gap-3">
                   {leader.imageUrl ? (
                     <img
-                      src={leader.imageUrl}
+                      src={resolveImageUrl(leader.imageUrl)}
                       alt={leader.name}
                       className="w-12 h-12 rounded-full object-cover object-top border border-[#E6E2DE] bg-stone-100 shrink-0"
                       referrerPolicy="no-referrer"
@@ -2011,226 +1548,6 @@ export const AdminContentTabs: React.FC<AdminContentTabsProps> = ({
     );
   }
 
-  // --- EVENTS MANAGER ---
-  if (activeTab === 'events') {
-    const events = appState.events || [];
-    return (
-      <div className="space-y-6">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div>
-            <h4 className="font-sans font-bold text-[#2D2D2D] text-base">
-              Conferences & Virtual Events
-            </h4>
-            <p className="text-xs text-[#6B635B]">
-              Schedule upcoming conferences, prayer vigils, and outreach gatherings.
-            </p>
-          </div>
-          {!editingEvent && (
-            <button
-              type="button"
-              onClick={() =>
-                setEditingEvent({
-                  title: '',
-                  theme: '',
-                  date: new Date().toISOString().slice(0, 16),
-                  location: '',
-                  isVirtual: true,
-                  description: '',
-                  registrationOpen: true,
-                })
-              }
-              className="min-h-[40px] px-4 py-2 rounded-xl bg-[#5A5A40] text-white font-bold text-xs flex items-center gap-2 hover:bg-[#484833] self-start sm:self-auto"
-            >
-              <Plus className="w-4 h-4" />
-              <span>Schedule Event</span>
-            </button>
-          )}
-        </div>
-
-        {editingEvent && (
-          <form
-            onSubmit={async (e) => {
-              e.preventDefault();
-              if (!editingEvent.title?.trim() || !editingEvent.date) return;
-              setSaving(true);
-              try {
-                const saved = await saveEvent(editingEvent);
-                const exists = events.some((ev) => ev.id === saved.id);
-                onStateUpdated({
-                  ...appState,
-                  events: exists
-                    ? events.map((ev) => (ev.id === saved.id ? saved : ev))
-                    : [saved, ...events],
-                });
-                setEditingEvent(null);
-                showToast('success', 'Event saved.');
-              } catch {
-                showToast('error', 'Failed to save event.');
-              } finally {
-                setSaving(false);
-              }
-            }}
-            className="bg-[#F8F5F2] p-4 sm:p-6 rounded-xl border border-[#E6E2DE] space-y-3 text-xs"
-          >
-            <div className="flex justify-between items-center border-b border-[#E6E2DE] pb-3">
-              <h5 className="font-bold text-sm text-[#2D2D2D] flex items-center gap-2">
-                <CalendarCheck className="w-4 h-4 text-[#A68B67]" />
-                <span>{editingEvent.id ? 'Edit Event' : 'Create New Event'}</span>
-              </h5>
-              <button
-                type="button"
-                onClick={() => setEditingEvent(null)}
-                className="text-[#8C8279] hover:text-[#2D2D2D]"
-              >
-                ✕
-              </button>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <input
-                type="text"
-                required
-                placeholder="Event Title *"
-                value={editingEvent.title || ''}
-                onChange={(e) => setEditingEvent({ ...editingEvent, title: e.target.value })}
-                className="min-h-[40px] bg-white border border-[#E6E2DE] rounded-xl px-3 py-2 text-[#2D2D2D]"
-              />
-              <input
-                type="text"
-                placeholder="Theme"
-                value={editingEvent.theme || ''}
-                onChange={(e) => setEditingEvent({ ...editingEvent, theme: e.target.value })}
-                className="min-h-[40px] bg-white border border-[#E6E2DE] rounded-xl px-3 py-2 text-[#2D2D2D]"
-              />
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <input
-                type="datetime-local"
-                required
-                value={(editingEvent.date || '').slice(0, 16)}
-                onChange={(e) => setEditingEvent({ ...editingEvent, date: e.target.value })}
-                className="min-h-[40px] bg-white border border-[#E6E2DE] rounded-xl px-3 py-2 text-[#2D2D2D]"
-              />
-              <input
-                type="text"
-                required
-                placeholder="Location / Venue *"
-                value={editingEvent.location || ''}
-                onChange={(e) => setEditingEvent({ ...editingEvent, location: e.target.value })}
-                className="min-h-[40px] bg-white border border-[#E6E2DE] rounded-xl px-3 py-2 text-[#2D2D2D]"
-              />
-            </div>
-
-            <div className="flex flex-wrap gap-4 py-1">
-              <label className="flex items-center gap-2 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={editingEvent.isVirtual ?? true}
-                  onChange={(e) =>
-                    setEditingEvent({ ...editingEvent, isVirtual: e.target.checked })
-                  }
-                  className="w-4 h-4 accent-[#5A5A40]"
-                />
-                <span className="font-semibold text-[#2D2D2D]">Virtual Stream Available</span>
-              </label>
-
-              <label className="flex items-center gap-2 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={editingEvent.registrationOpen ?? true}
-                  onChange={(e) =>
-                    setEditingEvent({ ...editingEvent, registrationOpen: e.target.checked })
-                  }
-                  className="w-4 h-4 accent-[#5A5A40]"
-                />
-                <span className="font-semibold text-[#2D2D2D]">Registration Open</span>
-              </label>
-            </div>
-
-            <textarea
-              rows={3}
-              placeholder="Event description..."
-              value={editingEvent.description || ''}
-              onChange={(e) => setEditingEvent({ ...editingEvent, description: e.target.value })}
-              className="w-full bg-white border border-[#E6E2DE] rounded-xl p-3 text-[#2D2D2D]"
-            />
-
-            <div className="flex justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setEditingEvent(null)}
-                className="min-h-[40px] px-4 py-2 rounded-xl bg-white border border-[#E6E2DE] text-[#6B635B] font-bold"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                disabled={saving}
-                className="min-h-[40px] px-5 py-2 rounded-xl bg-[#5A5A40] text-white font-bold"
-              >
-                {saving ? 'Saving...' : 'Save Event'}
-              </button>
-            </div>
-          </form>
-        )}
-
-        <div className="space-y-3">
-          {events.map((evt) => (
-            <div
-              key={evt.id}
-              className="bg-[#F8F5F2] p-4 rounded-xl border border-[#E6E2DE] flex flex-col sm:flex-row sm:items-start justify-between gap-3"
-            >
-              <div className="space-y-1 min-w-0">
-                <div className="text-[11px] font-semibold text-[#5A5A40] tabular-nums">
-                  {new Date(evt.date).toLocaleString()} · {evt.location} ·{' '}
-                  {evt.registrationOpen ? 'Registration Open' : 'Registration Closed'}
-                </div>
-                <h5 className="font-bold text-[#2D2D2D] text-sm">{evt.title}</h5>
-                {evt.theme && <div className="text-xs text-[#A68B67] font-semibold">{evt.theme}</div>}
-                <p className="text-xs text-[#6B635B]">{evt.description}</p>
-              </div>
-              <div className="flex items-center gap-1.5 shrink-0">
-                <button
-                  type="button"
-                  onClick={() => setEditingEvent(evt)}
-                  className="p-2 rounded-lg bg-white border border-[#E6E2DE]"
-                  aria-label={`Edit ${evt.title}`}
-                >
-                  <Edit className="w-3.5 h-3.5" />
-                </button>
-                {hasPermission('delete') && (
-                  <button
-                    type="button"
-                    onClick={() =>
-                      requestConfirm({
-                        title: 'Delete Event',
-                        message: `Remove event '${evt.title}'?`,
-                        confirmLabel: 'Delete Event',
-                        onConfirm: async () => {
-                          await deleteEvent(evt.id);
-                          onStateUpdated({
-                            ...appState,
-                            events: events.filter((e) => e.id !== evt.id),
-                          });
-                          showToast('info', 'Event deleted.');
-                        },
-                      })
-                    }
-                    className="p-2 rounded-lg bg-red-50 text-red-700 border border-red-200"
-                    aria-label={`Delete ${evt.title}`}
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                  </button>
-                )}
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
-    );
-  }
-
   // --- FAQs MANAGER ---
   if (activeTab === 'faqs') {
     const faqs = appState.faqs || [];
@@ -2272,8 +1589,8 @@ export const AdminContentTabs: React.FC<AdminContentTabsProps> = ({
                 });
                 setEditingFAQ(null);
                 showToast('success', 'FAQ saved.');
-              } catch {
-                showToast('error', 'Failed to save FAQ.');
+              } catch (err) {
+                showToast('error', err instanceof Error ? err.message : 'Failed to save FAQ.');
               } finally {
                 setSaving(false);
               }
@@ -2357,7 +1674,7 @@ export const AdminContentTabs: React.FC<AdminContentTabsProps> = ({
                 <button
                   type="button"
                   onClick={() => setEditingFAQ(faq)}
-                  className="p-2 rounded-lg bg-white border border-[#E6E2DE]"
+                  className="min-h-[38px] min-w-[38px] p-2 rounded-lg bg-white border border-[#E6E2DE] flex items-center justify-center"
                   aria-label="Edit FAQ"
                 >
                   <Edit className="w-3.5 h-3.5" />
@@ -2380,7 +1697,7 @@ export const AdminContentTabs: React.FC<AdminContentTabsProps> = ({
                         },
                       })
                     }
-                    className="p-2 rounded-lg bg-red-50 text-red-700 border border-red-200"
+                    className="min-h-[38px] min-w-[38px] p-2 rounded-lg bg-red-50 text-red-700 border border-red-200 flex items-center justify-center"
                     aria-label="Delete FAQ"
                   >
                     <Trash2 className="w-3.5 h-3.5" />

@@ -54,6 +54,14 @@ export const ConferenceModal: React.FC<ConferenceModalProps> = ({
     }));
   }, [currentLanguage]);
 
+  useEffect(() => {
+    if (!isOpen) {
+      setError('');
+      setRegisteredPass(null);
+      setCopiedCode(false);
+    }
+  }, [isOpen]);
+
   if (!isOpen) return null;
 
   const isTiv = currentLanguage === 'Tiv';

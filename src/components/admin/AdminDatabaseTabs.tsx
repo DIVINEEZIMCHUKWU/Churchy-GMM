@@ -1,5 +1,11 @@
-import React, { useState, useEffect } from 'react';
-import { AppStateData, AdminUser, ContactMessage } from '../../types';
+import React, { useState } from 'react';
+import {
+  AppStateData,
+  ContactMessage,
+  Member,
+  ConferenceRegistration,
+  DonationRecord,
+} from '../../types';
 import { AdminTabType, ConfirmAction } from './adminTypes';
 import {
   replyContactMessage,
@@ -7,46 +13,55 @@ import {
   deleteContactMessage,
   deleteMember,
   deleteConferenceRegistration,
-  updateVirtualLinks,
-  saveAdminUser,
-  deleteAdminUser,
+  deleteDonation,
+  changeAdminPassword,
 } from '../../lib/api';
 import {
   Search,
-  Download,
   Trash2,
   Reply,
   Send,
   Check,
-  Tv,
-  UserPlus,
+  KeyRound,
+  Lock,
+  EyeOff,
+  ShieldCheck,
+  CheckCircle2,
   MessageSquare,
   CheckCheck,
   Users,
   CalendarCheck,
   HeartHandshake,
+  Eye,
+  Phone,
+  Mail,
+  MapPin,
+  X,
+  FileSpreadsheet,
 } from 'lucide-react';
 
 interface AdminDatabaseTabsProps {
   activeTab: AdminTabType;
   appState: AppStateData;
-  currentUser: AdminUser;
   hasPermission: (perm: string) => boolean;
   onStateUpdated: (newState: AppStateData) => void;
   showToast: (type: 'success' | 'error' | 'info', text: string) => void;
   requestConfirm: (action: ConfirmAction) => void;
-  exportToCSV: (filename: string, rows: any[]) => void;
+  exportToGoogleSheets: (options: {
+    title: string;
+    filenameBase: string;
+    rows: Record<string, unknown>[];
+  }) => void;
 }
 
 export const AdminDatabaseTabs: React.FC<AdminDatabaseTabsProps> = ({
   activeTab,
   appState,
-  currentUser,
   hasPermission,
   onStateUpdated,
   showToast,
   requestConfirm,
-  exportToCSV,
+  exportToGoogleSheets,
 }) => {
   // Search & filters
   const [msgSearch, setMsgSearch] = useState('');
@@ -59,33 +74,23 @@ export const AdminDatabaseTabs: React.FC<AdminDatabaseTabsProps> = ({
   const [donationSearch, setDonationSearch] = useState('');
   const [donationDesigFilter, setDonationDesigFilter] = useState('All');
 
-  // Reply modal state
+  // Reply & Detail modal state
   const [replyingMessage, setReplyingMessage] = useState<ContactMessage | null>(null);
   const [replyText, setReplyText] = useState('');
   const [replyLoading, setReplyLoading] = useState(false);
+  const [selectedMember, setSelectedMember] = useState<Member | null>(null);
+  const [selectedDelegate, setSelectedDelegate] = useState<ConferenceRegistration | null>(null);
+  const [selectedDonation, setSelectedDonation] = useState<DonationRecord | null>(null);
 
-  // Virtual links
-  const [zoomLink, setZoomLink] = useState(appState.zoomLink || '');
-  const [teamsLink, setTeamsLink] = useState(appState.teamsLink || '');
-  const [youtubeLive, setYoutubeLive] = useState(appState.youtubeLive || '');
-  const [facebookLive, setFacebookLive] = useState(appState.facebookLive || '');
-  const [linksSaving, setLinksSaving] = useState(false);
-
-  useEffect(() => {
-    setZoomLink(appState.zoomLink || '');
-    setTeamsLink(appState.teamsLink || '');
-    setYoutubeLive(appState.youtubeLive || '');
-    setFacebookLive(appState.facebookLive || '');
-  }, [appState.zoomLink, appState.teamsLink, appState.youtubeLive, appState.facebookLive]);
-
-  // Sub-admin creation
-  const [newAdmin, setNewAdmin] = useState<Partial<AdminUser>>({
-    username: '',
-    email: '',
-    role: 'Sub Admin',
-    permissions: ['post', 'edit', 'upload', 'view_database'],
-  });
-  const [creatingAdmin, setCreatingAdmin] = useState(false);
+  // Change Admin Password state
+  const [currentPwd, setCurrentPwd] = useState('');
+  const [newPwd, setNewPwd] = useState('');
+  const [confirmPwd, setConfirmPwd] = useState('');
+  const [showCurrentPwd, setShowCurrentPwd] = useState(false);
+  const [showNewPwd, setShowNewPwd] = useState(false);
+  const [showConfirmPwd, setShowConfirmPwd] = useState(false);
+  const [pwdUpdating, setPwdUpdating] = useState(false);
+  const [pwdStatus, setPwdStatus] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
 
   const contactMsgs = appState.contactMessages || [];
   const unreadCount = contactMsgs.filter((m) => m.status === 'Unread').length;
@@ -132,42 +137,38 @@ export const AdminDatabaseTabs: React.FC<AdminDatabaseTabsProps> = ({
     }
   };
 
-  const handleSaveVirtualLinks = async (e: React.FormEvent) => {
+  const handleUpdatePassword = async (e: React.FormEvent) => {
     e.preventDefault();
-    setLinksSaving(true);
-    try {
-      await updateVirtualLinks({ zoomLink, teamsLink, youtubeLive, facebookLive });
-      onStateUpdated({ ...appState, zoomLink, teamsLink, youtubeLive, facebookLive });
-      showToast('success', 'Virtual meeting and broadcast links updated.');
-    } catch {
-      showToast('error', 'Failed to update broadcast links.');
-    } finally {
-      setLinksSaving(false);
+    setPwdStatus(null);
+    if (!currentPwd.trim()) {
+      setPwdStatus({ type: 'error', message: 'Please enter your current admin password.' });
+      return;
     }
-  };
-
-  const handleCreateSubAdmin = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!newAdmin.username?.trim() || !newAdmin.email?.trim()) return;
-    setCreatingAdmin(true);
+    if (newPwd.trim().length < 6) {
+      setPwdStatus({ type: 'error', message: 'New password must be at least 6 characters.' });
+      return;
+    }
+    if (newPwd !== confirmPwd) {
+      setPwdStatus({ type: 'error', message: 'New password and confirmation do not match.' });
+      return;
+    }
+    setPwdUpdating(true);
     try {
-      const admin = await saveAdminUser({
-        ...newAdmin,
-        username: newAdmin.username.trim(),
-        email: newAdmin.email.trim(),
+      await changeAdminPassword(currentPwd, newPwd.trim());
+      setCurrentPwd('');
+      setNewPwd('');
+      setConfirmPwd('');
+      setPwdStatus({
+        type: 'success',
+        message: 'Admin password updated successfully. Use your new password on your next sign-in.',
       });
-      onStateUpdated({ ...appState, admins: [...appState.admins, admin] });
-      setNewAdmin({
-        username: '',
-        email: '',
-        role: 'Sub Admin',
-        permissions: ['post', 'edit', 'upload', 'view_database'],
-      });
-      showToast('success', `Account '${admin.username}' created (default password: subadmin123).`);
-    } catch {
-      showToast('error', 'Failed to create admin user.');
+      showToast('success', 'Admin password updated successfully.');
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Failed to update admin password.';
+      setPwdStatus({ type: 'error', message: msg });
+      showToast('error', msg);
     } finally {
-      setCreatingAdmin(false);
+      setPwdUpdating(false);
     }
   };
 
@@ -205,7 +206,7 @@ export const AdminDatabaseTabs: React.FC<AdminDatabaseTabsProps> = ({
   const filteredDonations = appState.donations
     .filter((d) => donationDesigFilter === 'All' || d.designation === donationDesigFilter)
     .filter((d) =>
-      `${d.donorName} ${d.reference} ${d.designation} ${d.paymentMethod}`
+      `${d.donorName} ${d.email || ''} ${d.phone || ''} ${d.reference} ${d.designation} ${d.paymentMethod}`
         .toLowerCase()
         .includes(donationSearch.toLowerCase())
     );
@@ -245,6 +246,31 @@ export const AdminDatabaseTabs: React.FC<AdminDatabaseTabsProps> = ({
               <option value="Read">Read</option>
               <option value="Replied">Replied</option>
             </select>
+
+            <button
+              type="button"
+              onClick={() =>
+                exportToGoogleSheets({
+                  title: 'Visitor Inbox Messages',
+                  filenameBase: 'GGMI_Inbox_Messages',
+                  rows: filteredMessages.map((m) => ({
+                    Date: m.createdAt ? new Date(m.createdAt).toLocaleString() : '',
+                    'Sender Name': m.name,
+                    'Email Address': m.email,
+                    'Phone Number': m.phone || '',
+                    Subject: m.subject,
+                    Message: m.message,
+                    Status: m.status,
+                    'Admin Reply': m.replyNotes || '',
+                    'Replied At': m.repliedAt ? new Date(m.repliedAt).toLocaleString() : '',
+                  })),
+                })
+              }
+              className="min-h-[40px] px-3.5 py-1.5 rounded-xl bg-[#5A5A40] hover:bg-[#484833] text-white text-xs font-bold flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0"
+            >
+              <FileSpreadsheet className="w-4 h-4 text-[#A68B67]" />
+              <span>Export to Google Sheets ({filteredMessages.length})</span>
+            </button>
           </div>
         </div>
 
@@ -283,7 +309,14 @@ export const AdminDatabaseTabs: React.FC<AdminDatabaseTabsProps> = ({
                       {msg.subject}
                     </h4>
                     <div className="text-xs text-[#6B635B] mt-0.5 break-words">
-                      From: <strong className="text-[#2D2D2D]">{msg.name}</strong> ({msg.email})
+                      From: <strong className="text-[#2D2D2D]">{msg.name}</strong> (
+                      <a
+                        href={`mailto:${msg.email}`}
+                        className="text-[#5A5A40] font-semibold hover:underline"
+                      >
+                        {msg.email}
+                      </a>
+                      )
                       {msg.phone && ` · ${msg.phone}`}
                     </div>
                   </div>
@@ -381,7 +414,13 @@ export const AdminDatabaseTabs: React.FC<AdminDatabaseTabsProps> = ({
 
               <div className="text-xs text-[#6B635B] bg-[#F8F5F2] p-3 rounded-xl border border-[#E6E2DE] space-y-1">
                 <div>
-                  <strong>Recipient:</strong> {replyingMessage.email}
+                  <strong>Recipient:</strong>{' '}
+                  <a
+                    href={`mailto:${replyingMessage.email}`}
+                    className="text-[#5A5A40] font-semibold hover:underline break-all"
+                  >
+                    {replyingMessage.email}
+                  </a>
                 </div>
                 <div>
                   <strong>Subject:</strong> RE: {replyingMessage.subject}
@@ -422,25 +461,57 @@ export const AdminDatabaseTabs: React.FC<AdminDatabaseTabsProps> = ({
   }
 
   if (activeTab === 'members') {
+    const baptizedCount = appState.members.filter((m) => Boolean(m.baptized)).length;
+    const seekingCount = appState.members.filter((m) => m.bornAgainStatus !== 'Yes').length;
+    const activeZonesCount = Math.max(0, uniqueZones.length - 1);
+
     return (
       <div className="space-y-4">
+        {/* Member Tracking Summary Strip */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
+          <div className="p-3.5 rounded-xl bg-[#F8F5F2] border border-[#E6E2DE]">
+            <div className="text-[11px] font-semibold text-[#6B635B]">Total Members</div>
+            <div className="text-lg sm:text-xl font-bold text-[#2D2D2D] tabular-nums mt-0.5">
+              {appState.members.length}
+            </div>
+          </div>
+          <div className="p-3.5 rounded-xl bg-[#F8F5F2] border border-[#E6E2DE]">
+            <div className="text-[11px] font-semibold text-[#6B635B]">Active Zones</div>
+            <div className="text-lg sm:text-xl font-bold text-[#5A5A40] tabular-nums mt-0.5">
+              {activeZonesCount}
+            </div>
+          </div>
+          <div className="p-3.5 rounded-xl bg-[#F8F5F2] border border-[#E6E2DE]">
+            <div className="text-[11px] font-semibold text-[#6B635B]">Water Baptized</div>
+            <div className="text-lg sm:text-xl font-bold text-[#5A5A40] tabular-nums mt-0.5">
+              {baptizedCount}
+            </div>
+          </div>
+          <div className="p-3.5 rounded-xl bg-[#F8F5F2] border border-[#E6E2DE]">
+            <div className="text-[11px] font-semibold text-[#6B635B]">Seeking / Inquirers</div>
+            <div className="text-lg sm:text-xl font-bold text-[#A68B67] tabular-nums mt-0.5">
+              {seekingCount}
+            </div>
+          </div>
+        </div>
+
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 flex-1">
-            <div className="relative flex-1 max-w-sm">
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 flex-1 min-w-0">
+            <div className="relative flex-1 min-w-0 sm:max-w-sm">
               <Search className="w-4 h-4 text-[#8C8279] absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
                 placeholder="Search by name, phone, ID, zone..."
                 value={memberSearch}
                 onChange={(e) => setMemberSearch(e.target.value)}
-                className="w-full min-h-[40px] bg-[#F8F5F2] border border-[#E6E2DE] rounded-xl pl-9 pr-3 py-2 text-xs text-[#2D2D2D] focus:outline-none focus:border-[#5A5A40]"
+                className="w-full min-h-[42px] bg-[#F8F5F2] border border-[#E6E2DE] rounded-xl pl-9 pr-3 py-2 text-xs text-[#2D2D2D] focus:outline-none focus:border-[#5A5A40]"
               />
             </div>
 
             <select
               value={memberZoneFilter}
               onChange={(e) => setMemberZoneFilter(e.target.value)}
-              className="min-h-[40px] bg-[#F8F5F2] border border-[#E6E2DE] rounded-xl px-3 py-2 text-xs text-[#5A5A40] font-bold"
+              className="w-full sm:w-auto min-h-[42px] bg-[#F8F5F2] border border-[#E6E2DE] rounded-xl px-3 py-2 text-xs text-[#5A5A40] font-bold"
             >
               {uniqueZones.map((zone) => (
                 <option key={zone} value={zone}>
@@ -452,11 +523,34 @@ export const AdminDatabaseTabs: React.FC<AdminDatabaseTabsProps> = ({
 
           <button
             type="button"
-            onClick={() => exportToCSV('GGMI_Registered_Members', filteredMembers)}
-            className="min-h-[40px] px-4 py-2 rounded-xl bg-[#5A5A40] hover:bg-[#484833] text-white text-xs font-bold flex items-center justify-center gap-2 whitespace-nowrap shrink-0"
+            onClick={() =>
+              exportToGoogleSheets({
+                title: 'Members Directory',
+                filenameBase: 'GGMI_Registered_Members',
+                rows: filteredMembers.map((m) => ({
+                  'Membership ID': m.membershipId,
+                  'First Name': m.firstName,
+                  'Last Name': m.lastName,
+                  Sex: m.sex,
+                  Age: m.age,
+                  'Marital Status': m.maritalStatus,
+                  'Zone / Chapter': m.zone,
+                  'Phone Number': m.phone,
+                  'Email Address': m.email || '',
+                  Occupation: m.occupation || '',
+                  'Born-Again Status': m.bornAgainStatus,
+                  'Born-Again Year': m.bornAgainYear || '',
+                  'Water Baptized': m.baptized ? 'Yes' : 'No',
+                  'Ministry Skills': m.skills || '',
+                  'Notes / Prayer Request': m.notes || '',
+                  'Registered At': m.createdAt ? new Date(m.createdAt).toLocaleString() : '',
+                })),
+              })
+            }
+            className="min-h-[42px] px-4 py-2 rounded-xl bg-[#5A5A40] hover:bg-[#484833] text-white text-xs font-bold flex items-center justify-center gap-2 whitespace-nowrap shrink-0"
           >
-            <Download className="w-4 h-4" />
-            <span>Export CSV ({filteredMembers.length})</span>
+            <FileSpreadsheet className="w-4 h-4 text-[#A68B67]" />
+            <span>Export to Google Sheets ({filteredMembers.length})</span>
           </button>
         </div>
 
@@ -472,49 +566,70 @@ export const AdminDatabaseTabs: React.FC<AdminDatabaseTabsProps> = ({
               {filteredMembers.map((m) => (
                 <div
                   key={m.id}
-                  className="p-4 rounded-xl border border-[#E6E2DE] bg-[#F8F5F2] space-y-2"
+                  className="p-4 rounded-xl border border-[#E6E2DE] bg-[#F8F5F2] space-y-3"
                 >
                   <div className="flex items-start justify-between gap-2">
-                    <div>
+                    <div className="min-w-0">
                       <div className="font-sans text-[11px] font-bold text-[#A68B67] tabular-nums">
                         {m.membershipId}
                       </div>
-                      <div className="font-bold text-sm text-[#2D2D2D]">
+                      <div className="font-bold text-sm text-[#2D2D2D] break-words">
                         {m.firstName} {m.lastName}
                       </div>
+                      {m.occupation && (
+                        <div className="text-[11px] text-[#6B635B] truncate">{m.occupation}</div>
+                      )}
                     </div>
-                    {hasPermission('delete') && (
+                    <div className="flex items-center gap-1.5 shrink-0">
                       <button
                         type="button"
-                        onClick={() =>
-                          requestConfirm({
-                            title: 'Delete Member Record',
-                            message: `Remove ${m.firstName} ${m.lastName} (${m.membershipId})?`,
-                            confirmLabel: 'Delete Member',
-                            onConfirm: async () => {
-                              await deleteMember(m.id);
-                              onStateUpdated({
-                                ...appState,
-                                members: appState.members.filter((x) => x.id !== m.id),
-                              });
-                              showToast('info', 'Member record deleted.');
-                            },
-                          })
-                        }
-                        className="p-2 rounded-lg bg-red-50 text-red-700 border border-red-200"
-                        aria-label={`Delete ${m.firstName}`}
+                        onClick={() => setSelectedMember(m)}
+                        className="min-h-[40px] px-2.5 py-1.5 rounded-lg bg-white text-[#5A5A40] border border-[#E6E2DE] text-xs font-semibold flex items-center gap-1"
+                        aria-label={`View details for ${m.firstName} ${m.lastName}`}
                       >
-                        <Trash2 className="w-3.5 h-3.5" />
+                        <Eye className="w-3.5 h-3.5" />
+                        <span>Details</span>
                       </button>
-                    )}
+                      {hasPermission('delete') && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            requestConfirm({
+                              title: 'Delete Member Record',
+                              message: `Remove ${m.firstName} ${m.lastName} (${m.membershipId})?`,
+                              confirmLabel: 'Delete Member',
+                              onConfirm: async () => {
+                                await deleteMember(m.id);
+                                onStateUpdated({
+                                  ...appState,
+                                  members: appState.members.filter((x) => x.id !== m.id),
+                                });
+                                showToast('info', 'Member record deleted.');
+                              },
+                            })
+                          }
+                          className="min-h-[40px] min-w-[40px] p-2 rounded-lg bg-red-50 text-red-700 border border-red-200 flex items-center justify-center"
+                          aria-label={`Delete ${m.firstName}`}
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </div>
                   </div>
-                  <div className="text-xs text-[#6B635B] grid grid-cols-2 gap-1.5">
-                    <span>Zone: {m.zone}</span>
-                    <span className="tabular-nums">Phone: {m.phone}</span>
+                  <div className="text-xs text-[#6B635B] grid grid-cols-1 min-[380px]:grid-cols-2 gap-1.5 pt-2 border-t border-[#E6E2DE]">
+                    <span className="truncate">Zone: {m.zone}</span>
+                    <a
+                      href={`tel:${m.phone}`}
+                      className="tabular-nums text-[#5A5A40] font-semibold hover:underline truncate"
+                    >
+                      Tel: {m.phone}
+                    </a>
                     <span>
-                      {m.sex}, {m.age} yrs
+                      {m.sex}, {m.age} yrs · {m.maritalStatus}
                     </span>
-                    <span>Born-Again: {m.bornAgainStatus}</span>
+                    <span>
+                      Faith: {m.bornAgainStatus} · Baptized: {m.baptized ? 'Yes' : 'No'}
+                    </span>
                   </div>
                 </div>
               ))}
@@ -530,9 +645,9 @@ export const AdminDatabaseTabs: React.FC<AdminDatabaseTabsProps> = ({
                     <th className="p-3">Sex / Age</th>
                     <th className="p-3">Zone / Chapter</th>
                     <th className="p-3">Phone</th>
-                    <th className="p-3">Marital</th>
-                    <th className="p-3">Born-Again</th>
-                    {hasPermission('delete') && <th className="p-3 text-right">Actions</th>}
+                    <th className="p-3">Faith & Baptism</th>
+                    <th className="p-3">Registered</th>
+                    <th className="p-3 text-right">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#E6E2DE]">
@@ -541,42 +656,67 @@ export const AdminDatabaseTabs: React.FC<AdminDatabaseTabsProps> = ({
                       <td className="p-3 font-sans font-bold text-[#A68B67] tabular-nums whitespace-nowrap">
                         {m.membershipId}
                       </td>
-                      <td className="p-3 font-bold text-[#2D2D2D]">
-                        {m.firstName} {m.lastName}
+                      <td className="p-3">
+                        <div className="font-bold text-[#2D2D2D]">
+                          {m.firstName} {m.lastName}
+                        </div>
+                        {m.email && (
+                          <a
+                            href={`mailto:${m.email}`}
+                            className="block text-[11px] text-[#5A5A40] hover:underline truncate max-w-[180px]"
+                          >
+                            {m.email}
+                          </a>
+                        )}
                       </td>
-                      <td className="p-3 tabular-nums">
-                        {m.sex}, {m.age}
+                      <td className="p-3 tabular-nums whitespace-nowrap">
+                        {m.sex}, {m.age} · {m.maritalStatus}
                       </td>
                       <td className="p-3">{m.zone}</td>
                       <td className="p-3 font-sans tabular-nums whitespace-nowrap">{m.phone}</td>
-                      <td className="p-3">{m.maritalStatus}</td>
-                      <td className="p-3">{m.bornAgainStatus}</td>
-                      {hasPermission('delete') && (
-                        <td className="p-3 text-right">
+                      <td className="p-3 whitespace-nowrap">
+                        {m.bornAgainStatus} · Bapt: {m.baptized ? 'Yes' : 'No'}
+                      </td>
+                      <td className="p-3 text-[11px] text-[#6B635B] tabular-nums whitespace-nowrap">
+                        {m.createdAt ? new Date(m.createdAt).toLocaleDateString() : '—'}
+                      </td>
+                      <td className="p-3 text-right">
+                        <div className="inline-flex items-center justify-end gap-1.5">
                           <button
                             type="button"
-                            onClick={() =>
-                              requestConfirm({
-                                title: 'Delete Member Record',
-                                message: `Remove ${m.firstName} ${m.lastName} (${m.membershipId})?`,
-                                confirmLabel: 'Delete Member',
-                                onConfirm: async () => {
-                                  await deleteMember(m.id);
-                                  onStateUpdated({
-                                    ...appState,
-                                    members: appState.members.filter((x) => x.id !== m.id),
-                                  });
-                                  showToast('info', 'Member record deleted.');
-                                },
-                              })
-                            }
-                            aria-label={`Delete ${m.firstName}`}
-                            className="p-1.5 rounded-lg bg-red-50 text-red-700 hover:bg-red-100 border border-red-200"
+                            onClick={() => setSelectedMember(m)}
+                            className="px-2.5 py-1.5 rounded-lg bg-[#F1ECE7] hover:bg-[#E6E2DE] text-[#5A5A40] font-semibold inline-flex items-center gap-1"
+                            aria-label={`View details for ${m.firstName} ${m.lastName}`}
                           >
-                            <Trash2 className="w-3.5 h-3.5" />
+                            <Eye className="w-3.5 h-3.5" />
+                            <span>View</span>
                           </button>
-                        </td>
-                      )}
+                          {hasPermission('delete') && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                requestConfirm({
+                                  title: 'Delete Member Record',
+                                  message: `Remove ${m.firstName} ${m.lastName} (${m.membershipId})?`,
+                                  confirmLabel: 'Delete Member',
+                                  onConfirm: async () => {
+                                    await deleteMember(m.id);
+                                    onStateUpdated({
+                                      ...appState,
+                                      members: appState.members.filter((x) => x.id !== m.id),
+                                    });
+                                    showToast('info', 'Member record deleted.');
+                                  },
+                                })
+                              }
+                              aria-label={`Delete ${m.firstName}`}
+                              className="p-1.5 rounded-lg bg-red-50 text-red-700 hover:bg-red-100 border border-red-200"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                        </div>
+                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -584,30 +724,183 @@ export const AdminDatabaseTabs: React.FC<AdminDatabaseTabsProps> = ({
             </div>
           </>
         )}
+
+        {/* Member Full Details Modal */}
+        {selectedMember && (
+          <div className="fixed inset-0 z-[60] flex items-center justify-center p-3 sm:p-4 bg-stone-950/70 backdrop-blur-xs">
+            <div className="bg-white rounded-2xl max-w-lg w-full max-h-[90vh] overflow-y-auto p-5 sm:p-6 space-y-4 border border-[#E6E2DE] shadow-2xl">
+              <div className="flex items-start justify-between gap-3 border-b border-[#E6E2DE] pb-3">
+                <div className="min-w-0">
+                  <div className="text-xs font-bold text-[#A68B67] tabular-nums">
+                    {selectedMember.membershipId}
+                  </div>
+                  <h4 className="font-sans font-bold text-base sm:text-lg text-[#2D2D2D] break-words">
+                    {selectedMember.firstName} {selectedMember.lastName}
+                  </h4>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSelectedMember(null)}
+                  aria-label="Close member details"
+                  className="min-h-[40px] min-w-[40px] rounded-xl bg-[#F8F5F2] flex items-center justify-center text-[#6B635B] hover:text-[#2D2D2D] shrink-0"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                <div className="p-3 rounded-xl bg-[#F8F5F2] border border-[#E6E2DE] space-y-1">
+                  <div className="text-[11px] font-semibold text-[#6B635B]">Phone Number</div>
+                  <a
+                    href={`tel:${selectedMember.phone}`}
+                    className="font-bold text-[#5A5A40] flex items-center gap-1.5 hover:underline tabular-nums"
+                  >
+                    <Phone className="w-3.5 h-3.5 text-[#A68B67] shrink-0" />
+                    <span>{selectedMember.phone}</span>
+                  </a>
+                </div>
+
+                <div className="p-3 rounded-xl bg-[#F8F5F2] border border-[#E6E2DE] space-y-1">
+                  <div className="text-[11px] font-semibold text-[#6B635B]">Email Address</div>
+                  {selectedMember.email ? (
+                    <a
+                      href={`mailto:${selectedMember.email}`}
+                      className="font-bold text-[#5A5A40] flex items-center gap-1.5 hover:underline break-all"
+                    >
+                      <Mail className="w-3.5 h-3.5 text-[#A68B67] shrink-0" />
+                      <span>{selectedMember.email}</span>
+                    </a>
+                  ) : (
+                    <span className="text-[#8C8279]">Not provided</span>
+                  )}
+                </div>
+
+                <div className="p-3 rounded-xl bg-[#F8F5F2] border border-[#E6E2DE] space-y-1">
+                  <div className="text-[11px] font-semibold text-[#6B635B]">Demographics</div>
+                  <div className="font-semibold text-[#2D2D2D]">
+                    {selectedMember.sex}, Age {selectedMember.age} · {selectedMember.maritalStatus}
+                  </div>
+                </div>
+
+                <div className="p-3 rounded-xl bg-[#F8F5F2] border border-[#E6E2DE] space-y-1">
+                  <div className="text-[11px] font-semibold text-[#6B635B]">Zone / Chapter</div>
+                  <div className="font-semibold text-[#2D2D2D] flex items-center gap-1.5">
+                    <MapPin className="w-3.5 h-3.5 text-[#A68B67] shrink-0" />
+                    <span>{selectedMember.zone}</span>
+                  </div>
+                </div>
+
+                <div className="p-3 rounded-xl bg-[#F8F5F2] border border-[#E6E2DE] space-y-1">
+                  <div className="text-[11px] font-semibold text-[#6B635B]">Occupation / Vocation</div>
+                  <div className="font-semibold text-[#2D2D2D]">
+                    {selectedMember.occupation || 'Not specified'}
+                  </div>
+                </div>
+
+                <div className="p-3 rounded-xl bg-[#F8F5F2] border border-[#E6E2DE] space-y-1">
+                  <div className="text-[11px] font-semibold text-[#6B635B]">Spiritual Background</div>
+                  <div className="font-semibold text-[#2D2D2D]">
+                    Born-Again: {selectedMember.bornAgainStatus}
+                    {selectedMember.bornAgainYear ? ` (${selectedMember.bornAgainYear})` : ''} · Water Baptized:{' '}
+                    {selectedMember.baptized ? 'Yes' : 'No'}
+                  </div>
+                </div>
+              </div>
+
+              {selectedMember.skills && (
+                <div className="p-3.5 rounded-xl bg-[#F8F5F2] border border-[#E6E2DE] text-xs space-y-1">
+                  <div className="text-[11px] font-semibold text-[#6B635B]">Ministry Skills & Calling</div>
+                  <p className="text-[#2D2D2D] leading-relaxed">{selectedMember.skills}</p>
+                </div>
+              )}
+
+              {selectedMember.notes && (
+                <div className="p-3.5 rounded-xl bg-[#F8F5F2] border border-[#E6E2DE] text-xs space-y-1">
+                  <div className="text-[11px] font-semibold text-[#6B635B]">Notes & Prayer Request</div>
+                  <p className="text-[#2D2D2D] leading-relaxed">{selectedMember.notes}</p>
+                </div>
+              )}
+
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#E6E2DE] text-xs">
+                <span className="text-[#8C8279] tabular-nums">
+                  Submitted:{' '}
+                  {selectedMember.createdAt
+                    ? new Date(selectedMember.createdAt).toLocaleString()
+                    : '—'}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setSelectedMember(null)}
+                  className="min-h-[40px] px-4 py-2 rounded-xl bg-[#5A5A40] text-white font-bold"
+                >
+                  Close
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
     );
   }
 
   if (activeTab === 'conference') {
+    const englishTotal = appState.conferenceRegistrations.filter(
+      (c) => c.preferredStudyClass === 'English'
+    ).length;
+    const tivTotal = appState.conferenceRegistrations.filter(
+      (c) => c.preferredStudyClass === 'Tiv'
+    ).length;
+    const accomNeededTotal = appState.conferenceRegistrations.filter(
+      (c) => c.accommodationNeeds === 'Yes'
+    ).length;
+
     return (
       <div className="space-y-4">
+        {/* Conference Tracking Summary Strip */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
+          <div className="p-3.5 rounded-xl bg-[#F8F5F2] border border-[#E6E2DE]">
+            <div className="text-[11px] font-semibold text-[#6B635B]">Total Delegates</div>
+            <div className="text-lg sm:text-xl font-bold text-[#2D2D2D] tabular-nums mt-0.5">
+              {appState.conferenceRegistrations.length}
+            </div>
+          </div>
+          <div className="p-3.5 rounded-xl bg-[#F8F5F2] border border-[#E6E2DE]">
+            <div className="text-[11px] font-semibold text-[#6B635B]">English Study Class</div>
+            <div className="text-lg sm:text-xl font-bold text-[#5A5A40] tabular-nums mt-0.5">
+              {englishTotal}
+            </div>
+          </div>
+          <div className="p-3.5 rounded-xl bg-[#F8F5F2] border border-[#E6E2DE]">
+            <div className="text-[11px] font-semibold text-[#6B635B]">Tiv Study Class</div>
+            <div className="text-lg sm:text-xl font-bold text-[#A68B67] tabular-nums mt-0.5">
+              {tivTotal}
+            </div>
+          </div>
+          <div className="p-3.5 rounded-xl bg-[#F8F5F2] border border-[#E6E2DE]">
+            <div className="text-[11px] font-semibold text-[#6B635B]">Need Accommodation</div>
+            <div className="text-lg sm:text-xl font-bold text-[#2D2D2D] tabular-nums mt-0.5">
+              {accomNeededTotal}
+            </div>
+          </div>
+        </div>
+
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-          <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-2.5 flex-1">
-            <div className="relative flex-1 min-w-[200px] max-w-xs">
+          <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-2.5 flex-1 min-w-0">
+            <div className="relative flex-1 min-w-0 sm:max-w-xs">
               <Search className="w-4 h-4 text-[#8C8279] absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
                 placeholder="Search delegates..."
                 value={confSearch}
                 onChange={(e) => setConfSearch(e.target.value)}
-                className="w-full min-h-[40px] bg-[#F8F5F2] border border-[#E6E2DE] rounded-xl pl-9 pr-3 py-2 text-xs text-[#2D2D2D] focus:outline-none focus:border-[#5A5A40]"
+                className="w-full min-h-[42px] bg-[#F8F5F2] border border-[#E6E2DE] rounded-xl pl-9 pr-3 py-2 text-xs text-[#2D2D2D] focus:outline-none focus:border-[#5A5A40]"
               />
             </div>
 
             <select
               value={confClassFilter}
               onChange={(e) => setConfClassFilter(e.target.value as any)}
-              className="min-h-[40px] bg-[#F8F5F2] border border-[#E6E2DE] rounded-xl px-3 py-2 text-xs text-[#5A5A40] font-bold"
+              className="w-full sm:w-auto min-h-[42px] bg-[#F8F5F2] border border-[#E6E2DE] rounded-xl px-3 py-2 text-xs text-[#5A5A40] font-bold"
             >
               <option value="All">All Study Classes</option>
               <option value="Tiv">Tiv Study Class</option>
@@ -617,7 +910,7 @@ export const AdminDatabaseTabs: React.FC<AdminDatabaseTabsProps> = ({
             <select
               value={confAccomFilter}
               onChange={(e) => setConfAccomFilter(e.target.value as any)}
-              className="min-h-[40px] bg-[#F8F5F2] border border-[#E6E2DE] rounded-xl px-3 py-2 text-xs text-[#5A5A40] font-bold"
+              className="w-full sm:w-auto min-h-[42px] bg-[#F8F5F2] border border-[#E6E2DE] rounded-xl px-3 py-2 text-xs text-[#5A5A40] font-bold"
             >
               <option value="All">Accommodation: All</option>
               <option value="Yes">Needs Accommodation</option>
@@ -627,11 +920,32 @@ export const AdminDatabaseTabs: React.FC<AdminDatabaseTabsProps> = ({
 
           <button
             type="button"
-            onClick={() => exportToCSV('GGMI_Conference_Delegates', filteredConfs)}
-            className="min-h-[40px] px-4 py-2 rounded-xl bg-[#5A5A40] hover:bg-[#484833] text-white text-xs font-bold flex items-center justify-center gap-2 whitespace-nowrap shrink-0"
+            onClick={() =>
+              exportToGoogleSheets({
+                title: 'Conference Delegates',
+                filenameBase: 'GGMI_Conference_Delegates',
+                rows: filteredConfs.map((c) => ({
+                  'Pass Code': c.registrationCode,
+                  'Full Name': c.fullName,
+                  Sex: c.sex,
+                  Age: c.age,
+                  'Marital Status': c.maritalStatus,
+                  'Zone / Assembly': c.zone,
+                  'Phone Number': c.phone,
+                  'Email Address': c.email || '',
+                  'Residential Address': c.address || '',
+                  'Preferred Study Class': c.preferredStudyClass,
+                  'Accommodation Needed': c.accommodationNeeds,
+                  'Special Accommodation Notes': c.specialAccommodationDetails || '',
+                  'Emergency Contact': c.emergencyContact || '',
+                  'Registered At': c.createdAt ? new Date(c.createdAt).toLocaleString() : '',
+                })),
+              })
+            }
+            className="min-h-[42px] px-4 py-2 rounded-xl bg-[#5A5A40] hover:bg-[#484833] text-white text-xs font-bold flex items-center justify-center gap-2 whitespace-nowrap shrink-0"
           >
-            <Download className="w-4 h-4" />
-            <span>Export CSV ({filteredConfs.length})</span>
+            <FileSpreadsheet className="w-4 h-4 text-[#A68B67]" />
+            <span>Export to Google Sheets ({filteredConfs.length})</span>
           </button>
         </div>
 
@@ -647,47 +961,70 @@ export const AdminDatabaseTabs: React.FC<AdminDatabaseTabsProps> = ({
               {filteredConfs.map((c) => (
                 <div
                   key={c.id}
-                  className="p-4 rounded-xl border border-[#E6E2DE] bg-[#F8F5F2] space-y-2"
+                  className="p-4 rounded-xl border border-[#E6E2DE] bg-[#F8F5F2] space-y-3"
                 >
                   <div className="flex items-start justify-between gap-2">
-                    <div>
+                    <div className="min-w-0">
                       <div className="font-sans text-[11px] font-bold text-[#A68B67] tabular-nums">
                         {c.registrationCode}
                       </div>
-                      <div className="font-bold text-sm text-[#2D2D2D]">{c.fullName}</div>
+                      <div className="font-bold text-sm text-[#2D2D2D] break-words">
+                        {c.fullName}
+                      </div>
+                      <div className="text-[11px] font-semibold text-[#5A5A40]">
+                        {c.preferredStudyClass} Study Class
+                      </div>
                     </div>
-                    {hasPermission('delete') && (
+                    <div className="flex items-center gap-1.5 shrink-0">
                       <button
                         type="button"
-                        onClick={() =>
-                          requestConfirm({
-                            title: 'Delete Registration',
-                            message: `Remove conference registration for ${c.fullName}?`,
-                            confirmLabel: 'Delete Registration',
-                            onConfirm: async () => {
-                              await deleteConferenceRegistration(c.id);
-                              onStateUpdated({
-                                ...appState,
-                                conferenceRegistrations: appState.conferenceRegistrations.filter(
-                                  (x) => x.id !== c.id
-                                ),
-                              });
-                              showToast('info', 'Conference registration removed.');
-                            },
-                          })
-                        }
-                        className="p-2 rounded-lg bg-red-50 text-red-700 border border-red-200"
-                        aria-label={`Delete ${c.fullName}`}
+                        onClick={() => setSelectedDelegate(c)}
+                        className="min-h-[40px] px-2.5 py-1.5 rounded-lg bg-white text-[#5A5A40] border border-[#E6E2DE] text-xs font-semibold flex items-center gap-1"
+                        aria-label={`View details for ${c.fullName}`}
                       >
-                        <Trash2 className="w-3.5 h-3.5" />
+                        <Eye className="w-3.5 h-3.5" />
+                        <span>Details</span>
                       </button>
-                    )}
+                      {hasPermission('delete') && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            requestConfirm({
+                              title: 'Delete Registration',
+                              message: `Remove conference registration for ${c.fullName}?`,
+                              confirmLabel: 'Delete Registration',
+                              onConfirm: async () => {
+                                await deleteConferenceRegistration(c.id);
+                                onStateUpdated({
+                                  ...appState,
+                                  conferenceRegistrations: appState.conferenceRegistrations.filter(
+                                    (x) => x.id !== c.id
+                                  ),
+                                });
+                                showToast('info', 'Conference registration removed.');
+                              },
+                            })
+                          }
+                          className="min-h-[40px] min-w-[40px] p-2 rounded-lg bg-red-50 text-red-700 border border-red-200 flex items-center justify-center"
+                          aria-label={`Delete ${c.fullName}`}
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </div>
                   </div>
-                  <div className="text-xs text-[#6B635B] grid grid-cols-2 gap-1.5">
-                    <span>Class: {c.preferredStudyClass}</span>
+                  <div className="text-xs text-[#6B635B] grid grid-cols-1 min-[380px]:grid-cols-2 gap-1.5 pt-2 border-t border-[#E6E2DE]">
+                    <span className="truncate">Zone: {c.zone}</span>
+                    <a
+                      href={`tel:${c.phone}`}
+                      className="tabular-nums text-[#5A5A40] font-semibold hover:underline truncate"
+                    >
+                      Tel: {c.phone}
+                    </a>
                     <span>Accommodation: {c.accommodationNeeds}</span>
-                    <span>Zone: {c.zone}</span>
-                    <span className="tabular-nums">Phone: {c.phone}</span>
+                    <span>
+                      {c.sex}, {c.age} yrs
+                    </span>
                   </div>
                 </div>
               ))}
@@ -704,7 +1041,8 @@ export const AdminDatabaseTabs: React.FC<AdminDatabaseTabsProps> = ({
                     <th className="p-3">Accommodation</th>
                     <th className="p-3">Zone</th>
                     <th className="p-3">Phone</th>
-                    {hasPermission('delete') && <th className="p-3 text-right">Actions</th>}
+                    <th className="p-3">Registered</th>
+                    <th className="p-3 text-right">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#E6E2DE]">
@@ -713,40 +1051,66 @@ export const AdminDatabaseTabs: React.FC<AdminDatabaseTabsProps> = ({
                       <td className="p-3 font-sans font-bold text-[#A68B67] tabular-nums whitespace-nowrap">
                         {c.registrationCode}
                       </td>
-                      <td className="p-3 font-bold text-[#2D2D2D]">{c.fullName}</td>
-                      <td className="p-3 font-semibold text-[#5A5A40]">
+                      <td className="p-3">
+                        <div className="font-bold text-[#2D2D2D]">{c.fullName}</div>
+                        {c.email && (
+                          <a
+                            href={`mailto:${c.email}`}
+                            className="block text-[11px] text-[#5A5A40] hover:underline truncate max-w-[180px]"
+                          >
+                            {c.email}
+                          </a>
+                        )}
+                      </td>
+                      <td className="p-3 font-semibold text-[#5A5A40] whitespace-nowrap">
                         {c.preferredStudyClass} Class
                       </td>
                       <td className="p-3">{c.accommodationNeeds}</td>
                       <td className="p-3">{c.zone}</td>
                       <td className="p-3 font-sans tabular-nums whitespace-nowrap">{c.phone}</td>
-                      {hasPermission('delete') && (
-                        <td className="p-3 text-right">
+                      <td className="p-3 text-[11px] text-[#6B635B] tabular-nums whitespace-nowrap">
+                        {c.createdAt ? new Date(c.createdAt).toLocaleDateString() : '—'}
+                      </td>
+                      <td className="p-3 text-right">
+                        <div className="inline-flex items-center justify-end gap-1.5">
                           <button
                             type="button"
-                            onClick={() =>
-                              requestConfirm({
-                                title: 'Delete Registration',
-                                message: `Remove conference registration for ${c.fullName}?`,
-                                confirmLabel: 'Delete Registration',
-                                onConfirm: async () => {
-                                  await deleteConferenceRegistration(c.id);
-                                  onStateUpdated({
-                                    ...appState,
-                                    conferenceRegistrations:
-                                      appState.conferenceRegistrations.filter((x) => x.id !== c.id),
-                                  });
-                                  showToast('info', 'Conference registration removed.');
-                                },
-                              })
-                            }
-                            aria-label={`Delete ${c.fullName}`}
-                            className="p-1.5 rounded-lg bg-red-50 text-red-700 hover:bg-red-100 border border-red-200"
+                            onClick={() => setSelectedDelegate(c)}
+                            className="px-2.5 py-1.5 rounded-lg bg-[#F1ECE7] hover:bg-[#E6E2DE] text-[#5A5A40] font-semibold inline-flex items-center gap-1"
+                            aria-label={`View details for ${c.fullName}`}
                           >
-                            <Trash2 className="w-3.5 h-3.5" />
+                            <Eye className="w-3.5 h-3.5" />
+                            <span>View</span>
                           </button>
-                        </td>
-                      )}
+                          {hasPermission('delete') && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                requestConfirm({
+                                  title: 'Delete Registration',
+                                  message: `Remove conference registration for ${c.fullName}?`,
+                                  confirmLabel: 'Delete Registration',
+                                  onConfirm: async () => {
+                                    await deleteConferenceRegistration(c.id);
+                                    onStateUpdated({
+                                      ...appState,
+                                      conferenceRegistrations:
+                                        appState.conferenceRegistrations.filter(
+                                          (x) => x.id !== c.id
+                                        ),
+                                    });
+                                    showToast('info', 'Conference registration removed.');
+                                  },
+                                })
+                              }
+                              aria-label={`Delete ${c.fullName}`}
+                              className="p-1.5 rounded-lg bg-red-50 text-red-700 hover:bg-red-100 border border-red-200"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                        </div>
+                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -754,86 +1118,132 @@ export const AdminDatabaseTabs: React.FC<AdminDatabaseTabsProps> = ({
             </div>
           </>
         )}
+
+        {/* Conference Delegate Full Details Modal */}
+        {selectedDelegate && (
+          <div className="fixed inset-0 z-[60] flex items-center justify-center p-3 sm:p-4 bg-stone-950/70 backdrop-blur-xs">
+            <div className="bg-white rounded-2xl max-w-lg w-full max-h-[90vh] overflow-y-auto p-5 sm:p-6 space-y-4 border border-[#E6E2DE] shadow-2xl">
+              <div className="flex items-start justify-between gap-3 border-b border-[#E6E2DE] pb-3">
+                <div className="min-w-0">
+                  <div className="text-xs font-bold text-[#A68B67] tabular-nums">
+                    {selectedDelegate.registrationCode}
+                  </div>
+                  <h4 className="font-sans font-bold text-base sm:text-lg text-[#2D2D2D] break-words">
+                    {selectedDelegate.fullName}
+                  </h4>
+                  <div className="text-xs font-semibold text-[#5A5A40]">
+                    {selectedDelegate.preferredStudyClass} Study Class Delegate
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSelectedDelegate(null)}
+                  aria-label="Close delegate details"
+                  className="min-h-[40px] min-w-[40px] rounded-xl bg-[#F8F5F2] flex items-center justify-center text-[#6B635B] hover:text-[#2D2D2D] shrink-0"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                <div className="p-3 rounded-xl bg-[#F8F5F2] border border-[#E6E2DE] space-y-1">
+                  <div className="text-[11px] font-semibold text-[#6B635B]">Phone Number</div>
+                  <a
+                    href={`tel:${selectedDelegate.phone}`}
+                    className="font-bold text-[#5A5A40] flex items-center gap-1.5 hover:underline tabular-nums"
+                  >
+                    <Phone className="w-3.5 h-3.5 text-[#A68B67] shrink-0" />
+                    <span>{selectedDelegate.phone}</span>
+                  </a>
+                </div>
+
+                <div className="p-3 rounded-xl bg-[#F8F5F2] border border-[#E6E2DE] space-y-1">
+                  <div className="text-[11px] font-semibold text-[#6B635B]">Email Address</div>
+                  {selectedDelegate.email ? (
+                    <a
+                      href={`mailto:${selectedDelegate.email}`}
+                      className="font-bold text-[#5A5A40] flex items-center gap-1.5 hover:underline break-all"
+                    >
+                      <Mail className="w-3.5 h-3.5 text-[#A68B67] shrink-0" />
+                      <span>{selectedDelegate.email}</span>
+                    </a>
+                  ) : (
+                    <span className="text-[#8C8279]">Not provided</span>
+                  )}
+                </div>
+
+                <div className="p-3 rounded-xl bg-[#F8F5F2] border border-[#E6E2DE] space-y-1">
+                  <div className="text-[11px] font-semibold text-[#6B635B]">Demographics</div>
+                  <div className="font-semibold text-[#2D2D2D]">
+                    {selectedDelegate.sex}, Age {selectedDelegate.age} ·{' '}
+                    {selectedDelegate.maritalStatus}
+                  </div>
+                </div>
+
+                <div className="p-3 rounded-xl bg-[#F8F5F2] border border-[#E6E2DE] space-y-1">
+                  <div className="text-[11px] font-semibold text-[#6B635B]">Zone / Assembly</div>
+                  <div className="font-semibold text-[#2D2D2D] flex items-center gap-1.5">
+                    <MapPin className="w-3.5 h-3.5 text-[#A68B67] shrink-0" />
+                    <span>{selectedDelegate.zone}</span>
+                  </div>
+                </div>
+
+                <div className="p-3 rounded-xl bg-[#F8F5F2] border border-[#E6E2DE] space-y-1">
+                  <div className="text-[11px] font-semibold text-[#6B635B]">
+                    Accommodation Needed
+                  </div>
+                  <div className="font-semibold text-[#2D2D2D]">
+                    {selectedDelegate.accommodationNeeds}
+                  </div>
+                </div>
+
+                <div className="p-3 rounded-xl bg-[#F8F5F2] border border-[#E6E2DE] space-y-1">
+                  <div className="text-[11px] font-semibold text-[#6B635B]">Emergency Contact</div>
+                  <div className="font-semibold text-[#2D2D2D]">
+                    {selectedDelegate.emergencyContact || 'Not provided'}
+                  </div>
+                </div>
+              </div>
+
+              {selectedDelegate.address && (
+                <div className="p-3.5 rounded-xl bg-[#F8F5F2] border border-[#E6E2DE] text-xs space-y-1">
+                  <div className="text-[11px] font-semibold text-[#6B635B]">
+                    Residential Address
+                  </div>
+                  <p className="text-[#2D2D2D] leading-relaxed">{selectedDelegate.address}</p>
+                </div>
+              )}
+
+              {selectedDelegate.specialAccommodationDetails && (
+                <div className="p-3.5 rounded-xl bg-[#F8F5F2] border border-[#E6E2DE] text-xs space-y-1">
+                  <div className="text-[11px] font-semibold text-[#6B635B]">
+                    Special Accommodation Notes
+                  </div>
+                  <p className="text-[#2D2D2D] leading-relaxed">
+                    {selectedDelegate.specialAccommodationDetails}
+                  </p>
+                </div>
+              )}
+
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#E6E2DE] text-xs">
+                <span className="text-[#8C8279] tabular-nums">
+                  Registered:{' '}
+                  {selectedDelegate.createdAt
+                    ? new Date(selectedDelegate.createdAt).toLocaleString()
+                    : '—'}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setSelectedDelegate(null)}
+                  className="min-h-[40px] px-4 py-2 rounded-xl bg-[#5A5A40] text-white font-bold"
+                >
+                  Close
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
-    );
-  }
-
-  if (activeTab === 'virtualLinks') {
-    return (
-      <form
-        onSubmit={handleSaveVirtualLinks}
-        className="bg-[#F8F5F2] p-5 sm:p-6 rounded-xl border border-[#E6E2DE] space-y-4 max-w-2xl"
-      >
-        <div>
-          <h4 className="font-sans font-bold text-[#2D2D2D] text-base flex items-center gap-2">
-            <Tv className="w-4 h-4 text-[#A68B67]" />
-            <span>Update Zoom, Teams & Stream Links</span>
-          </h4>
-          <p className="text-xs text-[#6B635B] mt-0.5">
-            Changes sync immediately to the Virtual Events & Live Stream section on the site.
-          </p>
-        </div>
-
-        <div className="space-y-3 text-xs">
-          <div>
-            <label className="block text-[#6B635B] font-bold mb-1">Zoom Meeting Link</label>
-            <input
-              type="url"
-              placeholder="https://zoom.us/j/..."
-              value={zoomLink}
-              onChange={(e) => setZoomLink(e.target.value)}
-              className="w-full min-h-[40px] bg-white border border-[#E6E2DE] rounded-xl px-3 py-2 text-[#2D2D2D] focus:outline-none focus:border-[#5A5A40]"
-            />
-          </div>
-
-          <div>
-            <label className="block text-[#6B635B] font-bold mb-1">
-              Microsoft Teams Meeting Link
-            </label>
-            <input
-              type="url"
-              placeholder="https://teams.microsoft.com/..."
-              value={teamsLink}
-              onChange={(e) => setTeamsLink(e.target.value)}
-              className="w-full min-h-[40px] bg-white border border-[#E6E2DE] rounded-xl px-3 py-2 text-[#2D2D2D] focus:outline-none focus:border-[#5A5A40]"
-            />
-          </div>
-
-          <div>
-            <label className="block text-[#6B635B] font-bold mb-1">
-              YouTube Live Stream Embed URL
-            </label>
-            <input
-              type="url"
-              placeholder="https://www.youtube.com/embed/..."
-              value={youtubeLive}
-              onChange={(e) => setYoutubeLive(e.target.value)}
-              className="w-full min-h-[40px] bg-white border border-[#E6E2DE] rounded-xl px-3 py-2 text-[#2D2D2D] focus:outline-none focus:border-[#5A5A40]"
-            />
-          </div>
-
-          <div>
-            <label className="block text-[#6B635B] font-bold mb-1">
-              Facebook Live Broadcast Link
-            </label>
-            <input
-              type="url"
-              placeholder="https://facebook.com/..."
-              value={facebookLive}
-              onChange={(e) => setFacebookLive(e.target.value)}
-              className="w-full min-h-[40px] bg-white border border-[#E6E2DE] rounded-xl px-3 py-2 text-[#2D2D2D] focus:outline-none focus:border-[#5A5A40]"
-            />
-          </div>
-
-          <button
-            type="submit"
-            disabled={linksSaving}
-            className="min-h-[42px] px-5 py-2.5 rounded-xl bg-[#5A5A40] hover:bg-[#484833] disabled:opacity-50 font-bold text-white text-xs"
-          >
-            {linksSaving ? 'Saving...' : 'Update Broadcast Links'}
-          </button>
-        </div>
-      </form>
     );
   }
 
@@ -877,11 +1287,28 @@ export const AdminDatabaseTabs: React.FC<AdminDatabaseTabsProps> = ({
 
             <button
               type="button"
-              onClick={() => exportToCSV('GGMI_Donation_Records', filteredDonations)}
+              onClick={() =>
+                exportToGoogleSheets({
+                  title: 'Donations & Support Ledger',
+                  filenameBase: 'GGMI_Donation_Records',
+                  rows: filteredDonations.map((d) => ({
+                    Reference: d.reference,
+                    'Donor Name': d.donorName,
+                    'Email Address': d.email || '',
+                    'Phone Number': d.phone || '',
+                    Amount: d.amount,
+                    Currency: d.currency,
+                    Designation: d.designation,
+                    'Payment Method': d.paymentMethod,
+                    Status: d.status || 'Successful',
+                    Date: d.date,
+                  })),
+                })
+              }
               className="min-h-[40px] px-4 py-2 rounded-xl bg-[#5A5A40] hover:bg-[#484833] text-white text-xs font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0"
             >
-              <Download className="w-3.5 h-3.5" />
-              <span>Export CSV</span>
+              <FileSpreadsheet className="w-4 h-4 text-[#A68B67]" />
+              <span>Export to Google Sheets ({filteredDonations.length})</span>
             </button>
           </div>
         </div>
@@ -895,27 +1322,97 @@ export const AdminDatabaseTabs: React.FC<AdminDatabaseTabsProps> = ({
           <>
             {/* Mobile Cards */}
             <div className="grid grid-cols-1 gap-3 md:hidden">
-              {filteredDonations.map((d) => (
-                <div
-                  key={d.id}
-                  className="p-4 rounded-xl border border-[#E6E2DE] bg-[#F8F5F2] space-y-1.5"
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-sans text-[11px] font-bold text-[#A68B67] tabular-nums">
-                      {d.reference}
-                    </span>
-                    <span className="font-sans text-sm font-bold text-[#5A5A40] tabular-nums">
-                      {d.currency === 'NGN' ? '₦' : '$'}
-                      {d.amount.toLocaleString()}
-                    </span>
+              {filteredDonations.map((d) => {
+                const sym = d.currency === 'NGN' ? '₦' : d.currency === 'GBP' ? '£' : '$';
+                return (
+                  <div
+                    key={d.id}
+                    className="p-4 rounded-xl border border-[#E6E2DE] bg-[#F8F5F2] space-y-2.5"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <span className="font-sans text-[11px] font-bold text-[#A68B67] tabular-nums block">
+                          {d.reference}
+                        </span>
+                        <div className="font-bold text-sm text-[#2D2D2D] break-words">
+                          {d.donorName}
+                        </div>
+                      </div>
+                      <span className="font-sans text-sm font-bold text-[#5A5A40] tabular-nums shrink-0">
+                        {sym}
+                        {d.amount.toLocaleString()}
+                      </span>
+                    </div>
+
+                    <div className="text-xs text-[#6B635B] space-y-1">
+                      <div>
+                        {d.designation} · {d.paymentMethod} ·{' '}
+                        <span className="font-sans tabular-nums">{d.date}</span>
+                      </div>
+                      {(d.email || d.phone) && (
+                        <div className="flex flex-wrap gap-x-3 gap-y-1 text-[11px]">
+                          {d.phone && (
+                            <a
+                              href={`tel:${d.phone}`}
+                              className="text-[#5A5A40] font-semibold hover:underline tabular-nums"
+                            >
+                              {d.phone}
+                            </a>
+                          )}
+                          {d.email && (
+                            <a
+                              href={`mailto:${d.email}`}
+                              className="text-[#5A5A40] font-semibold hover:underline break-all"
+                            >
+                              {d.email}
+                            </a>
+                          )}
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="flex items-center justify-between gap-2 pt-2 border-t border-[#E6E2DE]">
+                      <span className="text-[11px] font-semibold text-emerald-700">
+                        {d.status || 'Successful'}
+                      </span>
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => setSelectedDonation(d)}
+                          className="min-h-[38px] px-2.5 py-1.5 rounded-lg bg-white text-[#5A5A40] border border-[#E6E2DE] text-xs font-semibold flex items-center gap-1"
+                        >
+                          <Eye className="w-3.5 h-3.5" />
+                          <span>Details</span>
+                        </button>
+                        {hasPermission('delete') && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              requestConfirm({
+                                title: 'Delete Donation Record',
+                                message: `Remove donation record ${d.reference} from ${d.donorName}?`,
+                                confirmLabel: 'Delete Record',
+                                onConfirm: async () => {
+                                  await deleteDonation(d.id);
+                                  onStateUpdated({
+                                    ...appState,
+                                    donations: appState.donations.filter((x) => x.id !== d.id),
+                                  });
+                                  showToast('info', 'Donation record deleted.');
+                                },
+                              })
+                            }
+                            aria-label={`Delete donation ${d.reference}`}
+                            className="min-h-[38px] min-w-[38px] p-2 rounded-lg bg-red-50 text-red-700 border border-red-200 flex items-center justify-center"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                      </div>
+                    </div>
                   </div>
-                  <div className="font-bold text-sm text-[#2D2D2D]">{d.donorName}</div>
-                  <div className="text-xs text-[#6B635B]">
-                    {d.designation} · {d.paymentMethod} ·{' '}
-                    <span className="font-sans tabular-nums">{d.date}</span>
-                  </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
 
             {/* Desktop Table */}
@@ -924,152 +1421,324 @@ export const AdminDatabaseTabs: React.FC<AdminDatabaseTabsProps> = ({
                 <thead className="bg-[#F1ECE7] text-[#5A5A40] font-bold text-[11px] border-b border-[#E6E2DE]">
                   <tr>
                     <th className="p-3">Reference</th>
-                    <th className="p-3">Donor Name</th>
+                    <th className="p-3">Donor & Contact</th>
                     <th className="p-3 text-right">Amount</th>
                     <th className="p-3">Designation</th>
                     <th className="p-3">Method</th>
+                    <th className="p-3">Status</th>
                     <th className="p-3 text-right">Date</th>
+                    <th className="p-3 text-right">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#E6E2DE]">
-                  {filteredDonations.map((d) => (
-                    <tr key={d.id} className="hover:bg-[#F8F5F2] transition-colors">
-                      <td className="p-3 font-sans font-bold text-[#A68B67] tabular-nums">
-                        {d.reference}
-                      </td>
-                      <td className="p-3 font-bold text-[#2D2D2D]">{d.donorName}</td>
-                      <td className="p-3 text-right text-[#5A5A40] font-bold font-sans tabular-nums">
-                        {d.currency === 'NGN' ? '₦' : '$'}
-                        {d.amount.toLocaleString()}
-                      </td>
-                      <td className="p-3">{d.designation}</td>
-                      <td className="p-3">{d.paymentMethod}</td>
-                      <td className="p-3 text-right font-sans tabular-nums">{d.date}</td>
-                    </tr>
-                  ))}
+                  {filteredDonations.map((d) => {
+                    const sym = d.currency === 'NGN' ? '₦' : d.currency === 'GBP' ? '£' : '$';
+                    return (
+                      <tr key={d.id} className="hover:bg-[#F8F5F2] transition-colors">
+                        <td className="p-3 font-sans font-bold text-[#A68B67] tabular-nums whitespace-nowrap">
+                          {d.reference}
+                        </td>
+                        <td className="p-3">
+                          <div className="font-bold text-[#2D2D2D]">{d.donorName}</div>
+                          {(d.email || d.phone) && (
+                            <div className="text-[11px] text-[#6B635B] space-y-0.5 mt-0.5">
+                              {d.email && (
+                                <a
+                                  href={`mailto:${d.email}`}
+                                  className="block text-[#5A5A40] hover:underline truncate max-w-[200px]"
+                                >
+                                  {d.email}
+                                </a>
+                              )}
+                              {d.phone && (
+                                <a
+                                  href={`tel:${d.phone}`}
+                                  className="block text-[#6B635B] hover:underline tabular-nums"
+                                >
+                                  {d.phone}
+                                </a>
+                              )}
+                            </div>
+                          )}
+                        </td>
+                        <td className="p-3 text-right text-[#5A5A40] font-bold font-sans tabular-nums whitespace-nowrap">
+                          {sym}
+                          {d.amount.toLocaleString()}
+                        </td>
+                        <td className="p-3">{d.designation}</td>
+                        <td className="p-3 whitespace-nowrap">{d.paymentMethod}</td>
+                        <td className="p-3 text-emerald-700 font-semibold whitespace-nowrap">
+                          {d.status || 'Successful'}
+                        </td>
+                        <td className="p-3 text-right font-sans tabular-nums whitespace-nowrap">
+                          {d.date}
+                        </td>
+                        <td className="p-3 text-right">
+                          <div className="inline-flex items-center justify-end gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => setSelectedDonation(d)}
+                              className="px-2.5 py-1.5 rounded-lg bg-[#F1ECE7] hover:bg-[#E6E2DE] text-[#5A5A40] font-semibold inline-flex items-center gap-1"
+                              aria-label={`View donation ${d.reference}`}
+                            >
+                              <Eye className="w-3.5 h-3.5" />
+                              <span>View</span>
+                            </button>
+                            {hasPermission('delete') && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  requestConfirm({
+                                    title: 'Delete Donation Record',
+                                    message: `Remove donation record ${d.reference} from ${d.donorName}?`,
+                                    confirmLabel: 'Delete Record',
+                                    onConfirm: async () => {
+                                      await deleteDonation(d.id);
+                                      onStateUpdated({
+                                        ...appState,
+                                        donations: appState.donations.filter((x) => x.id !== d.id),
+                                      });
+                                      showToast('info', 'Donation record deleted.');
+                                    },
+                                  })
+                                }
+                                aria-label={`Delete donation ${d.reference}`}
+                                className="p-1.5 rounded-lg bg-red-50 text-red-700 hover:bg-red-100 border border-red-200"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
           </>
         )}
+
+        {/* Donation Full Details Modal */}
+        {selectedDonation && (
+          <div className="fixed inset-0 z-[60] flex items-center justify-center p-3 sm:p-4 bg-stone-950/70 backdrop-blur-xs">
+            <div className="bg-white rounded-2xl max-w-lg w-full max-h-[90vh] overflow-y-auto p-5 sm:p-6 space-y-4 border border-[#E6E2DE] shadow-2xl">
+              <div className="flex items-start justify-between gap-3 border-b border-[#E6E2DE] pb-3">
+                <div className="min-w-0">
+                  <div className="text-xs font-bold text-[#A68B67] tabular-nums">
+                    {selectedDonation.reference}
+                  </div>
+                  <h4 className="font-sans font-bold text-base sm:text-lg text-[#2D2D2D] break-words">
+                    {selectedDonation.donorName}
+                  </h4>
+                  <div className="text-xs font-semibold text-[#5A5A40]">
+                    {selectedDonation.designation}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSelectedDonation(null)}
+                  aria-label="Close donation details"
+                  className="min-h-[40px] min-w-[40px] rounded-xl bg-[#F8F5F2] flex items-center justify-center text-[#6B635B] hover:text-[#2D2D2D] shrink-0"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                <div className="p-3 rounded-xl bg-[#F8F5F2] border border-[#E6E2DE] space-y-1">
+                  <div className="text-[11px] font-semibold text-[#6B635B]">Amount Pledged</div>
+                  <div className="font-bold text-base text-[#5A5A40] tabular-nums">
+                    {selectedDonation.currency === 'NGN'
+                      ? '₦'
+                      : selectedDonation.currency === 'GBP'
+                      ? '£'
+                      : '$'}
+                    {selectedDonation.amount.toLocaleString()} ({selectedDonation.currency})
+                  </div>
+                </div>
+
+                <div className="p-3 rounded-xl bg-[#F8F5F2] border border-[#E6E2DE] space-y-1">
+                  <div className="text-[11px] font-semibold text-[#6B635B]">Transfer Method</div>
+                  <div className="font-bold text-[#2D2D2D]">
+                    {selectedDonation.paymentMethod} · {selectedDonation.status || 'Successful'}
+                  </div>
+                </div>
+
+                <div className="p-3 rounded-xl bg-[#F8F5F2] border border-[#E6E2DE] space-y-1">
+                  <div className="text-[11px] font-semibold text-[#6B635B]">Phone Number</div>
+                  {selectedDonation.phone ? (
+                    <a
+                      href={`tel:${selectedDonation.phone}`}
+                      className="font-bold text-[#5A5A40] flex items-center gap-1.5 hover:underline tabular-nums"
+                    >
+                      <Phone className="w-3.5 h-3.5 text-[#A68B67] shrink-0" />
+                      <span>{selectedDonation.phone}</span>
+                    </a>
+                  ) : (
+                    <span className="text-[#8C8279]">Not provided</span>
+                  )}
+                </div>
+
+                <div className="p-3 rounded-xl bg-[#F8F5F2] border border-[#E6E2DE] space-y-1">
+                  <div className="text-[11px] font-semibold text-[#6B635B]">Email Address</div>
+                  {selectedDonation.email ? (
+                    <a
+                      href={`mailto:${selectedDonation.email}`}
+                      className="font-bold text-[#5A5A40] flex items-center gap-1.5 hover:underline break-all"
+                    >
+                      <Mail className="w-3.5 h-3.5 text-[#A68B67] shrink-0" />
+                      <span>{selectedDonation.email}</span>
+                    </a>
+                  ) : (
+                    <span className="text-[#8C8279]">Not provided</span>
+                  )}
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#E6E2DE] text-xs">
+                <span className="text-[#8C8279] tabular-nums">
+                  Recorded Date: {selectedDonation.date}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setSelectedDonation(null)}
+                  className="min-h-[40px] px-4 py-2 rounded-xl bg-[#5A5A40] text-white font-bold"
+                >
+                  Close
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
     );
   }
 
-  if (activeTab === 'admins' && currentUser.role === 'Super Admin') {
+  if (activeTab === 'admins') {
     return (
-      <div className="space-y-6 max-w-3xl">
+      <div className="space-y-6 max-w-xl">
         <div className="bg-[#F8F5F2] p-5 sm:p-6 rounded-xl border border-[#E6E2DE] space-y-4">
-          <h4 className="font-sans font-bold text-[#2D2D2D] text-base flex items-center gap-2">
-            <UserPlus className="w-4 h-4 text-[#A68B67]" />
-            <span>Create New Sub-Admin Account</span>
-          </h4>
+          <div className="flex items-start gap-3 border-b border-[#E6E2DE] pb-4">
+            <div className="w-10 h-10 rounded-xl bg-[#5A5A40] text-white flex items-center justify-center shrink-0">
+              <KeyRound className="w-5 h-5 text-[#A68B67]" />
+            </div>
+            <div>
+              <h4 className="font-sans font-bold text-[#2D2D2D] text-base">
+                Change Admin Password
+              </h4>
+              <p className="text-xs text-[#6B635B] mt-0.5">
+                Update the password used to sign in to the GGMI Admin Dashboard.
+              </p>
+            </div>
+          </div>
 
-          <form onSubmit={handleCreateSubAdmin} className="space-y-3 text-xs">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <input
-                type="text"
-                required
-                placeholder="Sub Admin Username *"
-                value={newAdmin.username || ''}
-                onChange={(e) => setNewAdmin({ ...newAdmin, username: e.target.value })}
-                className="min-h-[40px] bg-white border border-[#E6E2DE] rounded-xl px-3 py-2 text-[#2D2D2D]"
-              />
-              <input
-                type="email"
-                required
-                placeholder="Email Address *"
-                value={newAdmin.email || ''}
-                onChange={(e) => setNewAdmin({ ...newAdmin, email: e.target.value })}
-                className="min-h-[40px] bg-white border border-[#E6E2DE] rounded-xl px-3 py-2 text-[#2D2D2D]"
-              />
+          {pwdStatus && (
+            <div
+              className={`p-3.5 rounded-xl border text-xs font-medium flex items-start gap-2 ${
+                pwdStatus.type === 'success'
+                  ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                  : 'bg-red-50 border-red-200 text-red-700'
+              }`}
+            >
+              <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
+              <span>{pwdStatus.message}</span>
+            </div>
+          )}
+
+          <form onSubmit={handleUpdatePassword} className="space-y-4 text-xs">
+            <div className="space-y-1.5">
+              <label htmlFor="admin-current-password" className="block text-[#6B635B] font-bold">
+                Current Password *
+              </label>
+              <div className="relative">
+                <Lock className="w-4 h-4 text-[#A68B67] absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  id="admin-current-password"
+                  type={showCurrentPwd ? 'text' : 'password'}
+                  required
+                  autoComplete="current-password"
+                  placeholder="Enter current password"
+                  value={currentPwd}
+                  onChange={(e) => setCurrentPwd(e.target.value)}
+                  className="w-full min-h-[42px] bg-white border border-[#E6E2DE] rounded-xl pl-10 pr-10 py-2 text-xs text-[#2D2D2D] focus:outline-none focus:border-[#5A5A40]"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowCurrentPwd((prev) => !prev)}
+                  aria-label={showCurrentPwd ? 'Hide current password' : 'Show current password'}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1.5 text-[#8C8279] hover:text-[#2D2D2D]"
+                >
+                  {showCurrentPwd ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
+              </div>
             </div>
 
-            <div>
-              <label className="block text-[#6B635B] font-bold mb-1">Privilege Level</label>
-              <select
-                value={newAdmin.role}
-                onChange={(e) => {
-                  const role = e.target.value as AdminUser['role'];
-                  setNewAdmin({
-                    ...newAdmin,
-                    role,
-                    permissions:
-                      role === 'Sub Admin'
-                        ? ['post', 'edit', 'upload', 'view_database']
-                        : ['post', 'upload'],
-                  });
-                }}
-                className="w-full min-h-[40px] bg-white border border-[#E6E2DE] rounded-xl px-3 py-2 text-[#2D2D2D]"
-              >
-                <option value="Sub Admin">Sub Admin (Upload / Post / Edit / View DB)</option>
-                <option value="Field Reporter">Field Reporter (Upload / Post)</option>
-              </select>
+            <div className="space-y-1.5">
+              <label htmlFor="admin-new-password" className="block text-[#6B635B] font-bold">
+                New Password *
+              </label>
+              <div className="relative">
+                <Lock className="w-4 h-4 text-[#A68B67] absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  id="admin-new-password"
+                  type={showNewPwd ? 'text' : 'password'}
+                  required
+                  minLength={6}
+                  autoComplete="new-password"
+                  placeholder="Minimum 6 characters"
+                  value={newPwd}
+                  onChange={(e) => setNewPwd(e.target.value)}
+                  className="w-full min-h-[42px] bg-white border border-[#E6E2DE] rounded-xl pl-10 pr-10 py-2 text-xs text-[#2D2D2D] focus:outline-none focus:border-[#5A5A40]"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowNewPwd((prev) => !prev)}
+                  aria-label={showNewPwd ? 'Hide new password' : 'Show new password'}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1.5 text-[#8C8279] hover:text-[#2D2D2D]"
+                >
+                  {showNewPwd ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <label htmlFor="admin-confirm-password" className="block text-[#6B635B] font-bold">
+                Confirm New Password *
+              </label>
+              <div className="relative">
+                <Lock className="w-4 h-4 text-[#A68B67] absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  id="admin-confirm-password"
+                  type={showConfirmPwd ? 'text' : 'password'}
+                  required
+                  minLength={6}
+                  autoComplete="new-password"
+                  placeholder="Re-enter new password"
+                  value={confirmPwd}
+                  onChange={(e) => setConfirmPwd(e.target.value)}
+                  className="w-full min-h-[42px] bg-white border border-[#E6E2DE] rounded-xl pl-10 pr-10 py-2 text-xs text-[#2D2D2D] focus:outline-none focus:border-[#5A5A40]"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowConfirmPwd((prev) => !prev)}
+                  aria-label={showConfirmPwd ? 'Hide confirm password' : 'Show confirm password'}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1.5 text-[#8C8279] hover:text-[#2D2D2D]"
+                >
+                  {showConfirmPwd ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
+              </div>
             </div>
 
             <button
               type="submit"
-              disabled={creatingAdmin}
-              className="min-h-[42px] px-5 py-2.5 rounded-xl bg-[#5A5A40] hover:bg-[#484833] disabled:opacity-50 font-bold text-white text-xs"
+              disabled={pwdUpdating}
+              className="w-full sm:w-auto min-h-[44px] px-6 py-2.5 rounded-xl bg-[#5A5A40] hover:bg-[#484833] disabled:opacity-50 font-bold text-white text-xs flex items-center justify-center gap-2"
             >
-              {creatingAdmin ? 'Creating...' : 'Create Sub-Admin Account'}
+              <ShieldCheck className="w-4 h-4 text-[#A68B67]" />
+              <span>{pwdUpdating ? 'Updating Password...' : 'Update Admin Password'}</span>
             </button>
           </form>
-        </div>
-
-        {/* Active Admin Accounts List */}
-        <div className="bg-white rounded-xl border border-[#E6E2DE] overflow-hidden">
-          <div className="px-4 py-3 bg-[#F8F5F2] border-b border-[#E6E2DE] flex items-center justify-between">
-            <h4 className="font-sans font-bold text-sm text-[#2D2D2D]">
-              Active Portal Administrators ({appState.admins.length})
-            </h4>
-          </div>
-
-          <div className="divide-y divide-[#E6E2DE]">
-            {appState.admins.map((adm) => (
-              <div
-                key={adm.id}
-                className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-              >
-                <div className="min-w-0">
-                  <div className="flex items-center gap-2 text-xs">
-                    <span className="font-bold text-[#2D2D2D] text-sm">{adm.username}</span>
-                    <span aria-hidden="true">·</span>
-                    <span className="font-semibold text-[#5A5A40]">{adm.role}</span>
-                  </div>
-                  <div className="text-xs text-[#6B635B] truncate">{adm.email}</div>
-                  <div className="text-[11px] text-[#8C8279] mt-0.5">
-                    Permissions: {adm.permissions.join(', ')}
-                  </div>
-                </div>
-
-                {adm.role !== 'Super Admin' && adm.id !== currentUser.id && (
-                  <button
-                    type="button"
-                    onClick={() =>
-                      requestConfirm({
-                        title: 'Remove Admin Account',
-                        message: `Revoke admin access for ${adm.username} (${adm.email})?`,
-                        confirmLabel: 'Remove Admin',
-                        onConfirm: async () => {
-                          await deleteAdminUser(adm.id);
-                          onStateUpdated({
-                            ...appState,
-                            admins: appState.admins.filter((a) => a.id !== adm.id),
-                          });
-                          showToast('info', `Removed admin '${adm.username}'.`);
-                        },
-                      })
-                    }
-                    className="min-h-[38px] px-3 py-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 text-xs font-bold flex items-center gap-1.5 self-start sm:self-auto"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                    <span>Remove</span>
-                  </button>
-                )}
-              </div>
-            ))}
-          </div>
         </div>
       </div>
     );

@@ -3,17 +3,13 @@ export type AdminTabType =
   | 'messages'
   | 'audioVideo'
   | 'literature'
-  | 'outreach'
   | 'gallery'
-  | 'news'
   | 'devotionals'
   | 'testimonials'
   | 'leadership'
-  | 'events'
   | 'faqs'
   | 'members'
   | 'conference'
-  | 'virtualLinks'
   | 'donations'
   | 'admins';
 

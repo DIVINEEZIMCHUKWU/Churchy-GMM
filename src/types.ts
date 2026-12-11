@@ -120,6 +120,7 @@ export interface EventItem {
   teamsLink?: string;
   youtubeLive?: string;
   facebookLive?: string;
+  meetingLink?: string;
   description: string;
   registrationOpen: boolean;
 }
@@ -159,9 +160,10 @@ export interface DonationRecord {
   amount: number;
   currency: 'NGN' | 'USD' | 'GBP';
   designation: 'General Missions' | 'Medical Outreach' | 'Tract & Bibles Printing' | 'Conference Support' | 'Rural Evangelism';
-  paymentMethod: 'Bank Transfer' | 'Online Card' | 'USSD';
+  paymentMethod: 'Bank Transfer' | 'USSD';
   reference: string;
   date: string;
+  status?: string;
 }
 
 export interface AdminUser {

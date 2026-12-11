@@ -23,6 +23,8 @@ export const fullTivTranslations = {
     Membership: 'M-lu Or u GGMI',
     'Outreach & Giving': 'Tom u Field & Iyua',
     'Medical Mission': 'Tom u Twer',
+    Leadership: 'Mbahemban',
+    Community: 'Agar a Ior',
   } as Record<string, string>,
 
   // Hero Section
@@ -164,6 +166,18 @@ export const fullTivTranslations = {
   repoSavedBtn: 'I Kôr',
   repoEmptyTitle: 'I zua a ngeren môm ga',
   repoEmptySub: 'Keren sha iti igenegh shin gema ijiir i tsuan la.',
+  repoWatchDriveBtn: 'Nenge / Ungwa sha Drive',
+  repoPlayVideoLabel: 'Video',
+  repoPlayAudioLabel: 'Audio',
+
+  // Mission Gallery
+  galleryEyebrow: 'Ufoto mba Tom u Mission',
+  galleryHeading: 'Ufoto mba GGMI (Mission Gallery)',
+  gallerySub:
+    'Ufoto mba tesen mkohol u ken igyar, tom u twer u ken toho gbilin, mkohol u mbahemban, man mkohol u tar cii.',
+  galleryEmptyTitle: 'Foto ngu hen ijiir ne ga',
+  galleryEmptySub: 'Tsua ijiir igenegh shin keghen ufoto mba hev.',
+  galleryViewBtn: 'Nenge',
 
   // Outreach Reports
   reportsEyebrow: 'Tom u Mission & Ripoto u Field',
@@ -191,10 +205,10 @@ export const fullTivTranslations = {
   trusteeBadge: 'Trustee u GGMI',
 
   // Virtual Events Section
-  eventsEyebrow: 'Mkohol sha Intanet & M-nôngu Live',
-  eventsHeading: 'Kohol a GGMI Live',
+  eventsEyebrow: 'Mkohol sha Intanet & M-zenda Msen',
+  eventsHeading: 'Kohol a GGMI sha Intanet',
   eventsSub:
-    'Lu ker mkohol u msen u tuugh man mkohol u tar cii sha Zoom, Microsoft Teams, YouTube, man Facebook.',
+    'Lu ker mkohol u msen u tuugh man mkohol u tar cii sha Zoom man Microsoft Teams.',
   upcomingEventLabel: 'Mkohol u Van',
   countdownBadge: 'Ayange a Shien',
   daysLabel: 'Ayange',
@@ -206,11 +220,6 @@ export const fullTivTranslations = {
   virtualLinksSub: 'Za nyôr mkohol wase u msen man m-hen u Bibilo sha intanet jighilii:',
   joinZoomBtn: 'Nyôr Mkohol u Zoom',
   joinTeamsBtn: 'Nyôr Microsoft Teams',
-  livePlayerTitle: 'Ijiir i Nengen Live',
-  youtubeLiveBtn: 'YouTube Live',
-  facebookLiveBtn: 'Facebook Live',
-  officialBroadcastLabel: 'M-nôngu u Live u GGMI',
-  watchOnPrefix: 'Nenge sha',
 
   // Testimonials Section
   testimonialsEyebrow: 'Shiada u M-gem u Uma',
@@ -247,7 +256,17 @@ export const fullTivTranslations = {
   hqLocationLine2: 'Makurdi, Benue State, Naigeria.',
   sendDirectMsgTitle: 'Tindi Se Loho Jighilii',
   msgSuccessTitle: 'Loho Za Dedoo!',
-  msgSuccessSub: 'Msugh kpishi sha u lamen a GGMI. Office wase una hide a mlumun fese.',
+  msgSuccessSub:
+    'Loho wou nger ken Office u GGMI shi i bugh gbenda u Email u globalgospelmissionsinitiative@gmail.com sha ci u tindin a min.',
+  msgEmailRedirectHint:
+    'Shighe u u kighir "Tindi Loho" yô, loho wou una nyôr ken Admin Inbox shi una za sha globalgospelmissionsinitiative@gmail.com.',
+  openEmailAppBtn: 'Bugh Email (globalgospelmissionsinitiative@gmail.com)',
+  openGmailWebBtn: 'Bugh Ken Gmail Web',
+  sendAnotherMsgBtn: 'Tindi Loho Ugen',
+  backToHomeBtn: 'Hide Sha Ya (Home)',
+  explorePagesTitle: 'Bugh Iaven I Tom U GGMI',
+  explorePagesSub: 'Tsua iaven i u soo u nengen a mi sha nongo u GGMI heen.',
+  openPageLabel: 'Bugh Iaven Ne',
   msgErrorFallback: 'Loho fatyô u zan ga. Kighir shi nôngo.',
   fullNameLabel: 'Iti You Cii *',
   fullNamePlaceholder: 'er: Moses Ter',
@@ -391,26 +410,18 @@ export const fullTivTranslations = {
     'Conference Support': 'Washan Ior Sha Mkohol u Inyom',
     'Rural Evangelism': 'Veren Mba-nongo Ken Agar a Ken Toho',
   } as Record<string, string>,
-  donProceedBtn: 'Za Hemen He Ijiir i Pamen',
-  donSelectGatewayTitle: 'Tsua Ijiir i Pamen Inyaregh Sha Intanet',
-  donPaystackTitle: 'Paystack (Ijiir i Mimi)',
-  donPaystackSub: 'Pamen sha Kadi u Banki, Transfer, USSD & Mobile Money (NGN)',
-  donFlutterwaveTitle: 'Flutterwave',
-  donFlutterwaveSub: 'Pamen fese sha Kadi u Afrika & Tar Cii shin Banki',
-  donStripeTitle: 'Stripe Tar Cii',
-  donStripeSub: 'Visa, Mastercard, Apple Pay, Google Pay sha USD, GBP & EUR',
-  donBankTitle: 'Akaunt u Banki & USSD u Office',
-  donBankSub: 'Tindi hen Zenith Bank, GTB shin First Bank a rishiti fese',
+  donProceedBtn: 'Za Hemen He Akaunt & USSD',
+  donSelectGatewayTitle: 'Akaunt u Banki & USSD u Office',
+  donBankTitle: 'Tindi sha Akaunt u Banki',
+  donBankSub: 'Tindi hen UBA, Zenith Bank, GTB shin First Bank a rishiti fese',
+  donUssdTitle: 'USSD Transfer Fese',
+  donUssdSub: 'Kighir namba u USSD sha waye wou sha u tindin inyaregh hen GGMI',
+  donUssdGuideTitle: 'Namba mba USSD Fese:',
   donChangeMethod: 'Gema Ijiir',
   donOfficialAccountsTitle: 'Akaunt mba Banki mba GGMI:',
   donBankAfterHint: 'Zum u u tindi inyaregh yô, kighir shin inya sha u ngohol rishiti wou u GGMI fese.',
-  donSslLabel: 'Ijiir i Pamen i Kuran (256-Bit SSL)',
-  donInstantSettlement: 'Zaan Fese',
-  donCardNumberLabel: 'Namba u Kadi u Banki',
-  donExpiryLabel: 'Ayange a Been',
-  donCvvLabel: 'CVV / PIN',
-  donProcessingBtn: 'Ngu Pamen Inyaregh...',
-  donCompletePrefix: 'Kure Pamen u',
+  donProcessingBtn: 'Ngu Ngeren Iyua...',
+  donCompletePrefix: 'Kure & Nger Iyua u',
   donErrRequired: 'Iti i Or-nan-iyua man Inyaregh mba a inja.',
 };
 
@@ -449,16 +460,6 @@ export const seedTivTranslations: DataTivTranslation = {
       title: 'Jonal u Tom u Mission Sha Tar Cii 2025',
       description:
         'Ripoto man jonal u henen kwagh u a tese tom u ken field, m-pase u tom u twer, shiada u ior, man inyaregh ki tom.',
-    },
-    'mat-4': {
-      title: 'Itesen sha Audio: Hemban Tahav Mbu Il Ken Tom u Mission',
-      description:
-        'Itesen i taver i miniti 58 sha taver u jijingi, msen u zenden ken agar, man tahav mbu ken Kristu hen ajiir a civir akombo.',
-    },
-    'mat-5': {
-      title: 'Video u Tom: Tom u Twer u Ken Toho He Vandeikya',
-      description:
-        'Video u miniti 15 u tesen ior mba hembam 800 mba i pav ve angev gbilin, i na ve icigh, Bibilo, man ve gema imaagh ve na Yesu.',
     },
   },
 
@@ -502,20 +503,28 @@ export const seedTivTranslations: DataTivTranslation = {
 
   leaders: {
     'ldr-1': {
-      role: 'Or-hemen & Chairman, Mba-nengen sha Tom (Board of Trustees)',
-      bio: 'Or pasen loho u tse, professa u tseer, man or-hemen u tom u mission u a ne uma na sha u zan hemen a Tom u Hemban ken Benue, Naigeria, man ityar igenegh sha pasen loho, gberen ngeren, man veren mba-nongo.',
+      role: 'Chairman Board of Trustees',
+      bio: 'Or pasen loho u tse, professa u tseer, man or-hemen u tom u mission u a ne uma na sha u zan hemen a Tom u Hemban sha pasen loho, gberen ngeren, man tesen mbahenen.',
     },
     'ldr-2': {
-      role: 'Or-tôô-ikyegh u Or-hemen & Trustee u Hemen',
-      bio: 'Or-eren msen sha gbashima, or-ngeren itakeda, man or-hemen u kwar u Kasev mba GGMI ken Mission & M-washan u Twer sha u taver kasev mba ken toho man ancôghol.',
+      role: 'Secretary General GGMI',
+      bio: 'Nengen sha tom u secretariat u GGMI sha tar cii, ajiir a nongo, man m-kohol mba tom u mission.',
     },
     'ldr-3': {
-      role: 'Or-hemen u Tom u Mission Sha Tar Cii & Igbenda i Field',
-      bio: 'Nengen sha ajiir a tom u mission a hev, imakeranta i tesen mba pasen loho, man ngeren ripoto sha ajiir a i lu a ungwa loho ga yô.',
+      role: 'International Coordinator',
+      bio: 'Hemen m-kohol u tom u mission sha ityar igenegh, mkohol u pasen loho, man sughun tom he agar a ken toho.',
     },
     'ldr-4': {
-      role: 'Or-hemen u Tom u Twer & M-washan u Ior',
-      bio: 'Or-twer u pavin ior u a hemen kwar u mbatwer mba GGMI, nan twer man pavin ior gbilin he imbusutar i ken toho zum u i lu pasen Loho u Dedoo.',
+      role: 'Member Board of Trustees',
+      bio: 'Or-eren msen man or-hemen u kwar u Kasev mba GGMI sha u taver kasev man ior sha mhôônom ma Kristu.',
+    },
+    'ldr-5': {
+      role: 'Member Board of Trustees',
+      bio: 'Hemen igbenda i tom u pasen loho he ajiir a i lu a ungwa Kristu ga yô man tesen mba-er-tom.',
+    },
+    'ldr-6': {
+      role: 'Member Board of Trustees',
+      bio: 'Sughun tom u twer gbilin, m-washan u ior, man tesen kasev man agumaior ken jijingi.',
     },
   },
 
@@ -530,7 +539,7 @@ export const seedTivTranslations: DataTivTranslation = {
     'evt-2': {
       title: 'Msen u Tuugh u Tom u Mission Sha Intanet Hanma Uwer',
       theme: 'Mba-er-tom ken Ikyule i Sunda (Luka 10:2)',
-      location: 'Sha Intanet: Zoom, Microsoft Teams & YouTube Live',
+      location: 'Sha Intanet: Zoom & Microsoft Teams',
       description:
         'Va kohol a mba sughun GGMI sha tar cii er se eren msen sha ci u ikurior i i lu a ungwa Loho u Dedoo ga yô, m-kura u mba-er-tom, man ngeren mbu loho.',
     },
@@ -578,7 +587,7 @@ export const seedTivTranslations: DataTivTranslation = {
     'faq-6': {
       question: 'M na iyua shin sugh tom u mission nena?',
       answer:
-        'Kighir sha butum u "Sugh Tom / Na Iyua" sha u nengen akaunt mba banki mba GGMI shin pamen sha intanet sha kadi. U fetyô u sughun Tom u Mission Cii, Twer Ken Toho, Gberen Ngeren & Bibilo, shin Mkohol.',
+        'Kighir sha butum u "Sugh Tom / Na Iyua" sha u nengen akaunt mba banki mba GGMI (UBA, Zenith, GTB, First Bank) shin tindin sha USSD sha ci u Tom u Mission, Twer Ken Toho, Gberen Ngeren, shin Mkohol.',
     },
   },
 };

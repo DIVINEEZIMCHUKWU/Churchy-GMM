@@ -33,6 +33,7 @@ interface HeroSectionProps {
   onOpenConferenceModal: () => void;
   onOpenRepository: () => void;
   onOpenDonationModal: () => void;
+  onNavigate?: (section: string) => void;
 }
 
 const DEFAULT_CONFERENCE_ADVERT_EN: NewsItem = {
@@ -70,6 +71,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
   onOpenConferenceModal,
   onOpenRepository,
   onOpenDonationModal,
+  onNavigate,
 }) => {
   const isTiv = currentLanguage === 'Tiv';
   const tv = fullTivTranslations;
@@ -103,11 +105,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
             transition={{ duration: 0.5, ease: 'easeOut' }}
             className="lg:col-span-7 flex flex-col justify-between space-y-6 text-left"
           >
-            <div className="space-y-5">
-              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#CBB598]">
-                {isTiv ? tv.heroEyebrow : 'Global Gospel Missions Initiative'}
-              </p>
-
+            <div className="space-y-4">
               <h1 className="text-3xl sm:text-4xl lg:text-[46px] font-extrabold tracking-tight text-white leading-[1.15]">
                 {isTiv ? tv.heroTitleStart : 'Preaching Christ,'}{' '}
                 <span className="text-[#C8AD86]">
@@ -119,7 +117,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
               <p className="text-[#DED4C7] text-sm sm:text-base lg:text-[17px] leading-relaxed max-w-2xl">
                 {isTiv
                   ? tv.heroSubtitle
-                  : 'An interdenominational missionary ministry dedicated to world evangelization through rural gospel crusades, free medical relief, Tiv & English literature publishing, and discipleship for the kingdom harvest.'}
+                  : 'An interdenominational missionary ministry advancing rural evangelism, medical relief, Tiv & English gospel literature, and discipleship.'}
               </p>
             </div>
 
@@ -461,12 +459,16 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
               <button
                 type="button"
                 onClick={() => {
-                  const el = document.getElementById('events');
-                  if (el) el.scrollIntoView({ behavior: 'smooth' });
+                  if (onNavigate) {
+                    onNavigate('contact');
+                  } else {
+                    const el = document.getElementById('contact');
+                    if (el) el.scrollIntoView({ behavior: 'smooth' });
+                  }
                 }}
                 className="font-semibold text-[#C8AD86] hover:underline inline-flex items-center gap-1"
               >
-                {isTiv ? tv.allEventsBtn : 'All Events'} <ArrowRight className="w-3 h-3" />
+                {isTiv ? tv.contactEyebrow : 'Contact Secretariat'} <ArrowRight className="w-3 h-3" />
               </button>
             </div>
           </div>

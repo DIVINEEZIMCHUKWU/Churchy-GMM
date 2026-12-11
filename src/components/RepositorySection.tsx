@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { GospelMaterial, Language } from '../types';
 import { fullTivTranslations, getTranslatedCategory } from '../lib/localize';
+import { parseMediaSource, triggerMaterialDownload } from '../lib/media';
 import {
   FolderArchive,
   Download,
@@ -11,6 +12,7 @@ import {
   Video,
   Image,
   Check,
+  ExternalLink,
 } from 'lucide-react';
 
 interface RepositorySectionProps {
@@ -47,18 +49,14 @@ export const RepositorySection: React.FC<RepositorySectionProps> = ({
   const handleDownload = (material: GospelMaterial) => {
     setDownloadingId(material.id);
 
-    const element = document.createElement('a');
-    const file = new Blob(
-      [
-        `GLOBAL GOSPEL MISSIONS INITIATIVE (GGMI) - MATERIAL REPOSITORY\n\nTitle: ${material.title}\nCategory: ${material.category}\nAuthor: ${material.author}\nLanguage: ${material.language}\nFormat: ${material.fileType}\n\nDescription:\n${material.description}\n\nOfficial Website: https://ggmi-missions.org\nPhone: +2348066246499\n`,
-      ],
-      { type: 'text/plain' }
+    const fallbackSummary = `GLOBAL GOSPEL MISSIONS INITIATIVE (GGMI) - MATERIAL REPOSITORY\n\nTitle: ${material.title}\nCategory: ${material.category}\nAuthor: ${material.author}\nLanguage: ${material.language}\nFormat: ${material.fileType}\n\nDescription:\n${material.description}\n\nOfficial Website: https://ggmi-missions.org\nPhone: +2348066246499\n`;
+
+    triggerMaterialDownload(
+      material.downloadUrl,
+      material.title,
+      material.fileType,
+      fallbackSummary
     );
-    element.href = URL.createObjectURL(file);
-    element.download = `${material.title.replace(/\s+/g, '_')}_GGMI.${material.fileType.toLowerCase()}`;
-    document.body.appendChild(element);
-    element.click();
-    document.body.removeChild(element);
 
     setTimeout(() => setDownloadingId(null), 2000);
   };
@@ -96,17 +94,14 @@ export const RepositorySection: React.FC<RepositorySectionProps> = ({
     >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-10">
         {/* Header */}
-        <div className="text-center max-w-3xl mx-auto space-y-2.5">
-          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#A68B67]">
-            {isTiv ? tv.repoEyebrow : 'Gospel Literature & Media Repository'}
-          </p>
+        <div className="text-center max-w-2xl mx-auto space-y-2">
           <h2 className="text-2xl sm:text-4xl lg:text-[42px] font-extrabold text-[#2D2D2D] tracking-tight">
-            {isTiv ? tv.repoHeading : 'Free Gospel Material Downloads'}
+            {isTiv ? tv.repoHeading : 'Gospel Repository'}
           </h2>
           <p className="text-[#6B635B] text-sm sm:text-base">
             {isTiv
               ? tv.repoSub
-              : 'Access, read, listen, and freely download tracts (in Tiv & English), articles, books, journals, audio sermons, and video documentaries.'}
+              : 'Read, listen, watch, and download Tiv & English tracts, books, audio sermons, and videos.'}
           </p>
         </div>
 
@@ -176,6 +171,10 @@ export const RepositorySection: React.FC<RepositorySectionProps> = ({
           {filtered.map((mat) => {
             const Icon = getCategoryIcon(mat.category);
             const isDownloading = downloadingId === mat.id;
+            const media = parseMediaSource(mat.downloadUrl, mat.category);
+            const showInlinePlayer =
+              (mat.category === 'Audio Sermon' || mat.category === 'Video Message') &&
+              media.isPlayable;
 
             return (
               <div
@@ -196,6 +195,49 @@ export const RepositorySection: React.FC<RepositorySectionProps> = ({
                   <h3 className="text-base sm:text-lg font-bold text-[#2D2D2D] group-hover:text-[#A68B67] transition-colors line-clamp-2">
                     {mat.title}
                   </h3>
+
+                  {showInlinePlayer && (
+                    <div className="space-y-1.5">
+                      {media.embedUrl ? (
+                        <div className="aspect-video w-full rounded-xl overflow-hidden bg-black border border-[#E6E2DE]">
+                          <iframe
+                            src={media.embedUrl}
+                            allow="autoplay; fullscreen"
+                            allowFullScreen
+                            loading="lazy"
+                            className="w-full h-full border-0"
+                            title={mat.title}
+                          />
+                        </div>
+                      ) : media.kind === 'audio' ? (
+                        <audio
+                          controls
+                          preload="metadata"
+                          src={media.playableUrl}
+                          className="w-full h-9 accent-[#5A5A40]"
+                        />
+                      ) : (
+                        <video
+                          controls
+                          preload="metadata"
+                          src={media.playableUrl}
+                          className="w-full aspect-video rounded-xl bg-black border border-[#E6E2DE]"
+                        />
+                      )}
+
+                      {media.isGoogleDrive && (
+                        <a
+                          href={media.playableUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#5A5A40] hover:text-[#A68B67] transition-colors"
+                        >
+                          <ExternalLink className="w-3 h-3" />
+                          <span>{isTiv ? tv.repoWatchDriveBtn : 'Open in Google Drive'}</span>
+                        </a>
+                      )}
+                    </div>
+                  )}
 
                   <p className="text-xs text-[#6B635B] leading-relaxed line-clamp-3">
                     {mat.description}

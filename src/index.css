@@ -12,9 +12,17 @@
     font-family: 'Poppins', system-ui, -apple-system, sans-serif;
     overflow-x: clip;
   }
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+  .no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
 }
 
 @theme {
+  --breakpoint-xs: 26.25rem;
   --font-serif: 'Poppins', system-ui, -apple-system, sans-serif;
   --font-sans: 'Poppins', system-ui, -apple-system, sans-serif;
   --font-mono: 'Poppins', system-ui, -apple-system, sans-serif;
